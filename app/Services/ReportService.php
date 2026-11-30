@@ -574,7 +574,7 @@ class ReportService
         $sheet2->setTitle('Detail Barang');
         $this->writeHeaderInfo($sheet2, 'RINCIAN BARANG PENGIRIMAN', $user, "Periode: {$startDate} s/d {$endDate}");
 
-        $headers2 = ['No. Pengiriman', 'Referensi Keluar', 'Kode Barang', 'Nama Barang', 'Satuan', 'Kondisi', 'Jumlah'];
+        $headers2 = ['No. Pengiriman', 'Referensi Transaksi', 'Kode Barang', 'Nama Barang', 'Satuan', 'Kondisi', 'Jumlah'];
         $this->writeTableHeaders($sheet2, 5, $headers2);
 
         $rowIdx2 = 6;

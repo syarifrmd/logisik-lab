@@ -76,6 +76,7 @@ export type ShipmentItem = {
     stock_condition: 'good' | 'damaged';
     quantity: number;
     stock_transaction?: StockTransaction;
+    product?: Pick<Product, 'id' | 'archived_at'> | null;
 };
 
 export type ShipmentDocument = {

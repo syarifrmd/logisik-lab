@@ -96,77 +96,72 @@ class ShipmentService
             throw new UnprocessableEntityHttpException('Pengiriman harus memiliki minimal satu barang.');
         }
 
-        if ($shipment->shipment_type === 'import') {
-            // Import: uses products master directly
-            foreach ($items as $item) {
-                $product = Product::where('workspace_id', $workspace->id)
-                    ->where('id', $item['product_id'])
-                    ->firstOrFail();
+        $transactionIds = collect($items)->pluck('stock_transaction_id')->filter()->unique()->values();
+        $transactions = StockTransaction::where('workspace_id', $workspace->id)
+            ->whereIn('id', $transactionIds)
+            ->whereIn('type', array_column(TransactionType::cases(), 'value'))
+            ->whereNull('voided_at')
+            ->whereHas('product', fn ($query) => $query->whereNull('archived_at'))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
 
-                ShipmentItem::create([
-                    'shipment_id' => $shipment->id,
-                    'stock_transaction_id' => null,
-                    'product_id' => $product->id,
-                    'product_code_snapshot' => $product->code,
-                    'product_name_snapshot' => $product->name,
-                    'category_snapshot' => $product->category,
-                    'base_unit_snapshot' => $product->base_unit,
-                    'stock_condition' => $item['stock_condition'] ?? 'good',
-                    'quantity' => (int) $item['quantity'],
-                ]);
+        foreach ($items as $item) {
+            $transactionId = $item['stock_transaction_id'] ?? null;
+            $productId = $item['product_id'] ?? null;
+            $quantity = (int) $item['quantity'];
+
+            if (($transactionId === null) === ($productId === null) || $quantity < 1) {
+                throw new UnprocessableEntityHttpException('Pilih satu sumber dan jumlah yang valid untuk setiap barang muatan.');
             }
-        } else {
-            // Domestic & Export: allocates from active outbound transactions
-            // Lock outbound transactions in consistent ID order to prevent deadlock
-            $txIds = collect($items)->pluck('stock_transaction_id')->unique()->sort()->values();
-            $outbounds = StockTransaction::where('workspace_id', $workspace->id)
-                ->whereIn('id', $txIds)
-                ->where('type', TransactionType::Outbound->value)
-                ->whereNull('voided_at')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
 
-            foreach ($items as $item) {
-                $txId = $item['stock_transaction_id'];
-                if (! isset($outbounds[$txId])) {
-                    throw new UnprocessableEntityHttpException("Transaksi keluar #{$txId} tidak valid atau sudah dibatalkan.");
+            if ($transactionId !== null) {
+                $transaction = $transactions->get($transactionId);
+
+                if ($transaction === null) {
+                    throw new UnprocessableEntityHttpException('Transaksi sumber tidak tersedia untuk pengiriman.');
                 }
 
-                $tx = $outbounds[$txId];
-                $qty = (int) $item['quantity'];
-
-                if ($qty <= 0) {
-                    throw new UnprocessableEntityHttpException('Jumlah alokasi barang harus lebih dari 0.');
-                }
-
-                // Check remaining unallocated quantity
-                $alreadyAllocated = ShipmentItem::where('stock_transaction_id', $tx->id)
-                    ->whereHas('shipment', function ($q) use ($shipment): void {
-                        $q->where('id', '!=', $shipment->id)
-                            ->where('status', '!=', 'cancelled');
-                    })
-                    ->sum('quantity');
-
-                $available = $tx->quantity - $alreadyAllocated;
-                if ($qty > $available) {
+                // Read current allocations after locking the source transaction.
+                $allocated = $transaction->shipmentItems()->inActiveShipment()->lockForUpdate()->get(['shipment_items.quantity'])->sum('quantity');
+                $available = $transaction->quantity - $allocated;
+                if ($quantity > $available) {
                     throw new UnprocessableEntityHttpException(
-                        "Jumlah alokasi ({$qty}) melebihi sisa kuantitas transaksi keluar {$tx->transaction_number} (Tersisa: {$available} {$tx->product_snapshot['base_unit']})."
+                        "Jumlah alokasi ({$quantity}) melebihi sisa kuantitas transaksi {$transaction->transaction_number} (Tersisa: {$available} {$transaction->product_snapshot['base_unit']})."
                     );
                 }
 
-                ShipmentItem::create([
-                    'shipment_id' => $shipment->id,
-                    'stock_transaction_id' => $tx->id,
-                    'product_id' => $tx->product_id,
-                    'product_code_snapshot' => $tx->product_snapshot['code'],
-                    'product_name_snapshot' => $tx->product_snapshot['name'],
-                    'category_snapshot' => $tx->product_snapshot['category'],
-                    'base_unit_snapshot' => $tx->product_snapshot['base_unit'],
-                    'stock_condition' => $tx->stock_condition,
-                    'quantity' => $qty,
-                ]);
+                $productId = $transaction->product_id;
+                $snapshot = $transaction->product_snapshot;
+                $condition = $transaction->stock_condition;
+            } else {
+                $product = Product::where('workspace_id', $workspace->id)->whereNull('archived_at')->find($productId);
+
+                if ($shipment->shipment_type !== 'import' || $product === null) {
+                    throw new UnprocessableEntityHttpException('Pilih transaksi sumber yang aktif. Data Barang dapat dipilih langsung untuk pengiriman impor.');
+                }
+
+                $snapshot = [
+                    'code' => $product->code,
+                    'name' => $product->name,
+                    'category' => $product->category,
+                    'base_unit' => $product->base_unit,
+                ];
+                $condition = $item['stock_condition'] ?? 'good';
             }
+
+            ShipmentItem::create([
+                'shipment_id' => $shipment->id,
+                'stock_transaction_id' => $transactionId,
+                'product_id' => $productId,
+                'product_code_snapshot' => $snapshot['code'],
+                'product_name_snapshot' => $snapshot['name'],
+                'category_snapshot' => $snapshot['category'],
+                'base_unit_snapshot' => $snapshot['base_unit'],
+                'stock_condition' => $condition,
+                'quantity' => $quantity,
+            ]);
         }
     }
 

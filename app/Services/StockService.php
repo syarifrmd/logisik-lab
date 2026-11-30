@@ -284,7 +284,7 @@ class StockService
      * Void a stock transaction with reversal ledger.
      *
      * Validates: not already voided, void reason provided, reversal doesn't
-     * make stock negative. For outbound: checks no active shipment allocations.
+     * make stock negative, and checks that no active shipment uses the transaction.
      */
     public function voidTransaction(PracticeWorkspace $workspace, int $transactionId, string $reason): StockTransaction
     {
@@ -305,6 +305,10 @@ class StockService
                 throw new UnprocessableEntityHttpException(
                     'Saldo awal tidak dapat dibatalkan melalui UI.'
                 );
+            }
+
+            if ($transaction->shipmentItems()->inActiveShipment()->lockForUpdate()->first(['shipment_items.id']) !== null) {
+                throw new ConflictHttpException('Transaksi ini masih digunakan oleh pengiriman aktif.');
             }
 
             // Lock the product row

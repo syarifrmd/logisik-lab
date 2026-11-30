@@ -1,6 +1,7 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft, Loader2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { RupiahInput } from '@/components/practice/rupiah-input';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import type { Product } from '@/types';
 import practice from '@/routes/practice';
@@ -171,35 +172,23 @@ export default function ProductEdit({ product, categories }: Props) {
                         </p>
 
                         <Field label="Harga Pokok (HPP) *" error={errors.cost_price}>
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
-                                <input
-                                    type="number"
-                                    inputMode="numeric"
-                                    min="0"
-                                    step="1"
-                                    value={data.cost_price}
-                                    onChange={(e) => setData('cost_price', e.target.value)}
-                                    className={`${inputClass(errors.cost_price)} pl-9`}
-                                    required
-                                />
-                            </div>
+                            <RupiahInput
+                                label="Harga pokok"
+                                value={data.cost_price}
+                                onChange={(value) => setData('cost_price', value)}
+                                invalid={Boolean(errors.cost_price)}
+                                required
+                            />
                         </Field>
 
                         <Field label="Harga Jual *" error={errors.selling_price}>
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rp</span>
-                                <input
-                                    type="number"
-                                    inputMode="numeric"
-                                    min="0"
-                                    step="1"
-                                    value={data.selling_price}
-                                    onChange={(e) => setData('selling_price', e.target.value)}
-                                    className={`${inputClass(errors.selling_price)} pl-9`}
-                                    required
-                                />
-                            </div>
+                            <RupiahInput
+                                label="Harga jual"
+                                value={data.selling_price}
+                                onChange={(value) => setData('selling_price', value)}
+                                invalid={Boolean(errors.selling_price)}
+                                required
+                            />
                         </Field>
                     </section>
 

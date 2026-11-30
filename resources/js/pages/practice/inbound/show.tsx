@@ -112,7 +112,7 @@ export default function InboundShow({ transaction }: Props) {
 
                 {!isVoided && (
                     <Link
-                        href={practice.shipments.create.url()}
+                        href={practice.shipments.create.url({ query: { transaction_id: transaction.id } })}
                         className="flex w-full items-center justify-center rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground"
                     >
                         Lanjut ke Pengiriman

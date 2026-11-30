@@ -10,7 +10,6 @@ use App\Http\Requests\Practice\StoreShipmentRequest;
 use App\Http\Requests\Practice\UpdateShipmentStatusRequest;
 use App\Models\Product;
 use App\Models\Shipment;
-use App\Models\ShipmentItem;
 use App\Models\StockTransaction;
 use App\Services\ShipmentService;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +39,7 @@ class ShipmentController extends Controller
             ->when($request->input('search'), function ($query, $search): void {
                 $query->where(function ($q) use ($search): void {
                     $q->where('shipment_number', 'like', "%{$search}%")
+                        ->orWhere('tracking_number', 'like', "%{$search}%")
                         ->orWhere('destination', 'like', "%{$search}%")
                         ->orWhere('origin', 'like', "%{$search}%");
                 });
@@ -49,11 +49,14 @@ class ShipmentController extends Controller
             ->when($request->input('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->input('shipping_date'), fn ($q, $d) => $q->whereDate('shipping_date', $d))
             ->orderBy('created_at', 'desc')
-            ->paginate($request->input('per_page', 10), ['*'], 'page', $request->input('page'));
+            ->orderByDesc('id')
+            ->paginate($request->input('per_page', 10))
+            ->withQueryString();
 
         return Inertia::render('practice/shipments/index', [
             'shipments' => $shipments,
             'filters' => $request->only(['search', 'shipment_type', 'transport_mode', 'status', 'shipping_date']),
+            'receiptOnly' => $request->routeIs('practice.shipments.receipts'),
         ]);
     }
 
@@ -64,36 +67,25 @@ class ShipmentController extends Controller
     {
         $workspace = $this->workspace($request);
 
-        // Fetch active outbound transactions with remaining available quantity
-        $outbounds = StockTransaction::where('workspace_id', $workspace->id)
-            ->where('type', TransactionType::Outbound->value)
+        $availableTransactions = StockTransaction::where('workspace_id', $workspace->id)
+            ->whereIn('type', array_column(TransactionType::cases(), 'value'))
             ->whereNull('voided_at')
+            ->whereHas('product', fn ($query) => $query->whereNull('archived_at'))
+            ->withSum(['shipmentItems as allocated_quantity' => fn ($query) => $query->inActiveShipment()], 'quantity')
             ->orderBy('transaction_date', 'desc')
-            ->get();
-
-        $allocatedPerTx = ShipmentItem::whereIn('stock_transaction_id', $outbounds->pluck('id'))
-            ->whereHas('shipment', fn ($q) => $q->where('status', '!=', 'cancelled'))
-            ->groupBy('stock_transaction_id')
-            ->selectRaw('stock_transaction_id, sum(quantity) as total_allocated')
-            ->pluck('total_allocated', 'stock_transaction_id')
-            ->toArray();
-
-        $availableOutbounds = $outbounds->map(function ($tx) use ($allocatedPerTx) {
-            $allocated = (int) ($allocatedPerTx[$tx->id] ?? 0);
-            $remaining = $tx->quantity - $allocated;
-
-            return [
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (StockTransaction $tx): array => [
                 'id' => $tx->id,
+                'type' => $tx->type,
                 'transaction_number' => $tx->transaction_number,
                 'transaction_date' => $tx->transaction_date->toDateString(),
                 'recipient' => $tx->recipient,
-                'quantity' => $tx->quantity,
-                'allocated' => $allocated,
-                'remaining' => $remaining,
+                'supplier' => $tx->supplier,
+                'remaining' => $tx->quantity - (int) $tx->getAttribute('allocated_quantity'),
                 'product_snapshot' => $tx->product_snapshot,
                 'stock_condition' => $tx->stock_condition,
-            ];
-        })->filter(fn ($item) => $item['remaining'] > 0)->values();
+            ])->filter(fn (array $item): bool => $item['remaining'] > 0)->values();
 
         // Products for Import
         $products = Product::where('workspace_id', $workspace->id)
@@ -102,9 +94,9 @@ class ShipmentController extends Controller
             ->get(['id', 'code', 'name', 'category', 'base_unit', 'stock_good']);
 
         return Inertia::render('practice/shipments/create', [
-            'availableOutbounds' => $availableOutbounds,
+            'availableTransactions' => $availableTransactions,
             'products' => $products,
-            'initialOutboundId' => $request->integer('outbound_id') ?: null,
+            'initialTransactionId' => $request->integer('transaction_id') ?: ($request->integer('outbound_id') ?: null),
         ]);
     }
 
@@ -144,8 +136,21 @@ class ShipmentController extends Controller
             'statusHistories' => fn ($q) => $q->orderBy('created_at', 'asc'),
         ]);
 
+        if ($shipment->shipment_type === 'import' && $shipment->status === 'received') {
+            $shipment->load('items.product:id,archived_at');
+        }
+
         return Inertia::render('practice/shipments/show', [
             'shipment' => $shipment,
+        ]);
+    }
+
+    public function printReceipt(Request $request, Shipment $shipment): Response
+    {
+        abort_unless($shipment->workspace_id === $this->workspace($request)->id, 404);
+
+        return Inertia::render('practice/shipments/print', [
+            'shipment' => $shipment->load('items'),
         ]);
     }
 

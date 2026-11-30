@@ -1,6 +1,7 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft, Loader2, Camera } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { RupiahInput } from '@/components/practice/rupiah-input';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import BarcodeScannerModal from '@/components/practice/barcode-scanner-modal';
 import { formatRp, generateUuid } from '@/lib/format';
@@ -9,6 +10,15 @@ import practice from '@/routes/practice';
 
 type Props = {
     products: Product[];
+    receivedItem: {
+        shipment_id: number;
+        shipment_number: string;
+        received_date: string | null;
+        supplier: string;
+        product_id: number;
+        quantity: number;
+        stock_condition: 'good' | 'damaged';
+    } | null;
 };
 
 type FormData = {
@@ -24,32 +34,29 @@ type FormData = {
     idempotency_key: string;
 };
 
-export default function InboundCreate({ products }: Props) {
-    const { errors } = usePage().props as { errors: Record<string, string> };
-    const preselectedId = new URLSearchParams(window.location.search).get('product_id') ?? '';
+export default function InboundCreate({ products, receivedItem }: Props) {
+    const { props, url } = usePage();
+    const { errors } = props as { errors: Record<string, string> };
+    const preselectedId = receivedItem
+        ? String(receivedItem.product_id)
+        : new URLSearchParams(url.split('?')[1]).get('product_id') ?? '';
+    const preselectedProduct = products.find((product) => String(product.id) === preselectedId);
     const [scannerOpen, setScannerOpen] = useState(false);
 
     const { data, setData, post, processing } = useForm<FormData>({
         product_id: preselectedId,
-        transaction_date: new Date().toISOString().slice(0, 10),
-        external_document_number: '',
-        supplier: '',
-        stock_condition: 'good',
+        transaction_date: receivedItem?.received_date ?? new Date().toISOString().slice(0, 10),
+        external_document_number: receivedItem?.shipment_number ?? '',
+        supplier: receivedItem?.supplier ?? '',
+        stock_condition: receivedItem?.stock_condition ?? 'good',
         storage_location: '',
-        quantity: '',
-        unit_price: '',
+        quantity: receivedItem ? String(receivedItem.quantity) : '',
+        unit_price: preselectedProduct?.cost_price ?? '',
         notes: '',
         idempotency_key: generateUuid(),
     });
 
     const selectedProduct = products.find((p) => String(p.id) === data.product_id);
-
-    // Auto-fill unit price from product cost_price when product selected
-    useEffect(() => {
-        if (selectedProduct && !data.unit_price) {
-            setData('unit_price', selectedProduct.cost_price);
-        }
-    }, [data.product_id]);
 
     const totalAmount =
         data.quantity && data.unit_price
@@ -65,25 +72,40 @@ export default function InboundCreate({ products }: Props) {
         <PracticeLayout title="Catat Barang Masuk">
             <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                    <Link href={practice.inbound.index.url()} className="rounded-lg p-1.5 hover:bg-muted">
+                    <Link href={practice.inbound.index.url()} aria-label="Kembali ke Barang Masuk" className="grid size-11 shrink-0 place-items-center rounded-lg border bg-card hover:bg-muted">
                         <ChevronLeft className="h-5 w-5" />
                     </Link>
-                    <h1 className="text-lg font-bold">Catat Barang Masuk</h1>
+                    <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">Catat Barang Masuk</h1>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Pilih Barang */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Pilih Barang</h2>
+                {receivedItem && (
+                    <div className="rounded-xl border bg-muted/70 p-4 text-sm">
+                        <p className="font-semibold">
+                            Pengiriman impor{' '}
+                            <Link href={practice.shipments.show.url(receivedItem.shipment_id)} className="text-primary underline underline-offset-4">
+                                {receivedItem.shipment_number}
+                            </Link>
+                        </p>
+                        <p className="mt-1 text-muted-foreground">Periksa barang yang diterima dan isi lokasi penyimpanan sebelum menyimpan.</p>
+                    </div>
+                )}
 
-                        <Field label="Barang *" error={errors.product_id}>
+                <form onSubmit={handleSubmit} className="grid items-start gap-4 xl:grid-cols-2">
+                    {/* Pilih Barang */}
+                    <section className="space-y-3 rounded-xl border bg-card p-4 xl:col-span-2">
+                        <h2 className="text-base font-semibold">Pilih barang</h2>
+
+                        <Field label="Barang *" htmlFor="inbound-product" error={errors.product_id}>
                             <div className="flex gap-2">
                                 <select
+                                    id="inbound-product"
                                     value={data.product_id}
                                     onChange={(e) => {
-                                        setData((prev) => ({ ...prev, product_id: e.target.value, unit_price: '' }));
+                                        const productId = e.target.value;
+                                        const product = products.find((item) => String(item.id) === productId);
+                                        setData((prev) => ({ ...prev, product_id: productId, unit_price: product?.cost_price ?? '' }));
                                     }}
-                                    className={`${selectClass(errors.product_id)} flex-1`}
+                                    className={`${selectClass(errors.product_id)} min-w-0 flex-1`}
                                     required
                                 >
                                     <option value="">-- Pilih Barang --</option>
@@ -97,7 +119,7 @@ export default function InboundCreate({ products }: Props) {
                                     type="button"
                                     onClick={() => setScannerOpen(true)}
                                     className="flex items-center gap-1.5 rounded-xl bg-primary/10 hover:bg-primary hover:text-primary-foreground px-3 py-2 text-xs font-semibold text-primary transition-all active:scale-[0.98]"
-                                    title="Pindai Barcode"
+                                    aria-label="Pindai Barcode"
                                 >
                                     <Camera className="h-4 w-4" />
                                     <span className="hidden sm:inline">Pindai</span>
@@ -115,11 +137,12 @@ export default function InboundCreate({ products }: Props) {
                     </section>
 
                     {/* Detail Transaksi */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Detail Penerimaan</h2>
+                    <section className="space-y-3 rounded-xl border bg-card p-4">
+                        <h2 className="text-base font-semibold">Detail penerimaan</h2>
 
-                        <Field label="Tanggal Masuk *" error={errors.transaction_date}>
+                        <Field label="Tanggal Masuk *" htmlFor="inbound-date" error={errors.transaction_date}>
                             <input
+                                id="inbound-date"
                                 type="date"
                                 value={data.transaction_date}
                                 onChange={(e) => setData('transaction_date', e.target.value)}
@@ -129,8 +152,9 @@ export default function InboundCreate({ products }: Props) {
                             />
                         </Field>
 
-                        <Field label="No. Dokumen / Surat Jalan *" error={errors.external_document_number}>
+                        <Field label="Nomor dokumen atau referensi *" htmlFor="inbound-reference" error={errors.external_document_number}>
                             <input
+                                id="inbound-reference"
                                 type="text"
                                 value={data.external_document_number}
                                 onChange={(e) => setData('external_document_number', e.target.value)}
@@ -140,8 +164,9 @@ export default function InboundCreate({ products }: Props) {
                             />
                         </Field>
 
-                        <Field label="Supplier *" error={errors.supplier}>
+                        <Field label="Supplier *" htmlFor="inbound-supplier" error={errors.supplier}>
                             <input
+                                id="inbound-supplier"
                                 type="text"
                                 value={data.supplier}
                                 onChange={(e) => setData('supplier', e.target.value)}
@@ -151,8 +176,9 @@ export default function InboundCreate({ products }: Props) {
                             />
                         </Field>
 
-                        <Field label="Lokasi Penyimpanan *" error={errors.storage_location}>
+                        <Field label="Lokasi Penyimpanan *" htmlFor="inbound-storage" error={errors.storage_location}>
                             <input
+                                id="inbound-storage"
                                 type="text"
                                 value={data.storage_location}
                                 onChange={(e) => setData('storage_location', e.target.value)}
@@ -171,6 +197,7 @@ export default function InboundCreate({ products }: Props) {
                                     <button
                                         key={opt.value}
                                         type="button"
+                                        aria-pressed={data.stock_condition === opt.value}
                                         onClick={() => setData('stock_condition', opt.value)}
                                         className={`flex-1 rounded-xl border py-2.5 text-sm font-medium transition-colors ${
                                             data.stock_condition === opt.value
@@ -186,12 +213,13 @@ export default function InboundCreate({ products }: Props) {
                     </section>
 
                     {/* Jumlah & Harga */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Jumlah & Harga</h2>
+                    <section className="space-y-3 rounded-xl border bg-card p-4">
+                        <h2 className="text-base font-semibold">Jumlah dan harga</h2>
 
                         <div className="grid grid-cols-2 gap-3">
-                            <Field label={`Jumlah (${selectedProduct?.base_unit ?? 'unit'}) *`} error={errors.quantity}>
+                            <Field label={`Jumlah (${selectedProduct?.base_unit ?? 'unit'}) *`} htmlFor="inbound-quantity" error={errors.quantity}>
                                 <input
+                                    id="inbound-quantity"
                                     type="number"
                                     inputMode="numeric"
                                     min="1"
@@ -204,21 +232,15 @@ export default function InboundCreate({ products }: Props) {
                                 />
                             </Field>
 
-                            <Field label="Harga Satuan *" error={errors.unit_price}>
-                                <div className="relative">
-                                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">Rp</span>
-                                    <input
-                                        type="number"
-                                        inputMode="numeric"
-                                        min="0"
-                                        step="1"
-                                        value={data.unit_price}
-                                        onChange={(e) => setData('unit_price', e.target.value)}
-                                        placeholder="0"
-                                        className={`${inputClass(errors.unit_price)} pl-7`}
-                                        required
-                                    />
-                                </div>
+                            <Field label="Harga Satuan *" htmlFor="inbound-price" error={errors.unit_price}>
+                                <RupiahInput
+                                    label="Harga satuan"
+                                    id="inbound-price"
+                                    value={data.unit_price}
+                                    onChange={(value) => setData('unit_price', value)}
+                                    invalid={Boolean(errors.unit_price)}
+                                    required
+                                />
                             </Field>
                         </div>
 
@@ -230,8 +252,9 @@ export default function InboundCreate({ products }: Props) {
                             </div>
                         )}
 
-                        <Field label="Catatan" error={errors.notes}>
+                        <Field label="Catatan" htmlFor="inbound-notes" error={errors.notes}>
                             <textarea
+                                id="inbound-notes"
                                 value={data.notes}
                                 onChange={(e) => setData('notes', e.target.value)}
                                 rows={2}
@@ -242,7 +265,7 @@ export default function InboundCreate({ products }: Props) {
                     </section>
 
                     {errors.stock && (
-                        <div className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                        <div className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive xl:col-span-2">
                             {errors.stock}
                         </div>
                     )}
@@ -250,12 +273,11 @@ export default function InboundCreate({ products }: Props) {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-600 py-3.5 text-base font-semibold text-white shadow-md disabled:opacity-60"
+                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-base font-semibold text-primary-foreground disabled:opacity-60 xl:col-span-2 xl:w-auto xl:justify-self-end"
                     >
                         {processing && <Loader2 className="h-4 w-4 animate-spin" />}
                         Simpan Barang Masuk
                     </button>
-                    <div className="pb-4" />
                 </form>
 
                 <BarcodeScannerModal
@@ -287,10 +309,10 @@ function selectClass(error?: string) {
     } bg-background`;
 }
 
-function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
+function Field({ label, htmlFor, hint, error, children }: { label: string; htmlFor?: string; hint?: string; error?: string; children: React.ReactNode }) {
     return (
         <div className="space-y-1">
-            <label className="block text-sm font-medium text-foreground">{label}</label>
+            {htmlFor ? <label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">{label}</label> : <p className="text-sm font-medium text-foreground">{label}</p>}
             {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
             {children}
             {error && <p className="text-xs text-destructive">{error}</p>}

@@ -10,7 +10,7 @@ function Toaster({ ...props }: ToasterProps) {
     return (
         <Sonner
             theme={appearance}
-            className="toaster group"
+            className="toaster group print:hidden"
             position="bottom-right"
             style={
                 {

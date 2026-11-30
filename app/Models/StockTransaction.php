@@ -76,6 +76,12 @@ class StockTransaction extends Model
         return $this->hasMany(InventoryMovement::class);
     }
 
+    /** @return HasMany<ShipmentItem, $this> */
+    public function shipmentItems(): HasMany
+    {
+        return $this->hasMany(ShipmentItem::class);
+    }
+
     public function getIsVoidedAttribute(): bool
     {
         return $this->voided_at !== null;

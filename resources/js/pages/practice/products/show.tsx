@@ -174,7 +174,17 @@ export default function ProductShow({ product, barcodeSvg }: Props) {
                                 );
 
                                 return tx.type === 'opening' ? (
-                                    <div key={tx.id} className="flex items-center gap-3 px-4 py-3">{content}</div>
+                                    <div key={tx.id} className="space-y-2 px-4 py-3">
+                                        <div className="flex items-center gap-3">{content}</div>
+                                        {!product.archived_at && !tx.voided_at && (
+                                            <Link
+                                                href={practice.shipments.create.url({ query: { transaction_id: tx.id } })}
+                                                className="inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-semibold text-primary hover:bg-muted"
+                                            >
+                                                Gunakan saldo awal untuk pengiriman
+                                            </Link>
+                                        )}
+                                    </div>
                                 ) : (
                                     <Link
                                         key={tx.id}

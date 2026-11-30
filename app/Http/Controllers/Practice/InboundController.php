@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Practice\StoreInboundRequest;
 use App\Http\Requests\Practice\VoidTransactionRequest;
 use App\Models\Product;
+use App\Models\ShipmentItem;
 use App\Models\StockTransaction;
 use App\Services\StockService;
 use Illuminate\Http\RedirectResponse;
@@ -70,8 +71,32 @@ class InboundController extends Controller
             ->orderBy('name')
             ->get(['id', 'code', 'name', 'category', 'specification', 'base_unit', 'cost_price', 'stock_good', 'stock_damaged']);
 
+        $receivedItem = null;
+
+        if ($request->has('shipment_item_id')) {
+            $item = ShipmentItem::with('shipment')
+                ->whereNull('stock_transaction_id')
+                ->whereHas('shipment', fn ($query) => $query->where('workspace_id', $workspace->id)
+                    ->where('shipment_type', 'import')
+                    ->where('status', 'received'))
+                ->findOrFail($request->integer('shipment_item_id'));
+
+            abort_unless($products->contains('id', $item->product_id), 404);
+
+            $receivedItem = [
+                'shipment_id' => $item->shipment_id,
+                'shipment_number' => $item->shipment->shipment_number,
+                'received_date' => $item->shipment->received_date?->toDateString(),
+                'supplier' => $item->shipment->origin,
+                'product_id' => $item->product_id,
+                'quantity' => $item->quantity,
+                'stock_condition' => $item->stock_condition,
+            ];
+        }
+
         return Inertia::render('practice/inbound/create', [
             'products' => $products,
+            'receivedItem' => $receivedItem,
         ]);
     }
 

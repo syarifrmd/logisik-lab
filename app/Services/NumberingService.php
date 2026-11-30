@@ -19,11 +19,14 @@ class NumberingService
     {
         $date ??= now();
         $dateStr = $date->format('Ymd');
+        $counterDate = $date->toDateString();
+        $nextDate = $date->copy()->addDay()->toDateString();
 
-        return DB::transaction(function () use ($workspace, $prefix, $date, $dateStr): string {
+        return DB::transaction(function () use ($workspace, $prefix, $counterDate, $nextDate, $dateStr): string {
             $counter = WorkspaceCounter::where('workspace_id', $workspace->id)
                 ->where('counter_type', $prefix)
-                ->where('counter_date', $date->toDateString())
+                ->where('counter_date', '>=', $counterDate)
+                ->where('counter_date', '<', $nextDate)
                 ->lockForUpdate()
                 ->first();
 
@@ -31,7 +34,7 @@ class NumberingService
                 $counter = WorkspaceCounter::create([
                     'workspace_id' => $workspace->id,
                     'counter_type' => $prefix,
-                    'counter_date' => $date->toDateString(),
+                    'counter_date' => $counterDate,
                     'next_number' => 1,
                 ]);
             }

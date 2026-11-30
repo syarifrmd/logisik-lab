@@ -1,6 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { BottomNav } from '@/components/practice/bottom-nav';
+import { BottomNav, DesktopNav } from '@/components/practice/bottom-nav';
 import { PracticeHeader } from '@/components/practice/practice-header';
 
 type Props = {
@@ -11,28 +11,22 @@ type Props = {
 export default function PracticeLayout({ title, children }: Props) {
     const { auth } = usePage().props;
     const userName = auth?.user?.name ?? '';
+    const classroomName = auth?.user?.classroom?.name;
 
     return (
         <>
             <Head title={title ?? 'Praktik'} />
-            <div className="flex min-h-screen flex-col bg-muted/30">
-                {/* Mobile header */}
-                <PracticeHeader
-                    userName={userName}
-                    classroomName={auth?.user?.classroom?.name}
-                />
-
-                {/* Desktop sidebar */}
-                <div className="hidden lg:flex">
-                    {/* TODO: sidebar for desktop in Phase 3 */}
+            <div className="flex min-h-dvh flex-col bg-muted/40 lg:flex-row">
+                <DesktopNav userName={userName} classroomName={classroomName} />
+                <div className="min-w-0 flex-1">
+                    <PracticeHeader
+                        userName={userName}
+                        classroomName={classroomName}
+                    />
+                    <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
+                        {children}
+                    </main>
                 </div>
-
-                {/* Main content */}
-                <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-4 pb-24 lg:pb-8">
-                    {children}
-                </main>
-
-                {/* Bottom navigation - mobile only */}
                 <BottomNav />
             </div>
         </>

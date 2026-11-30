@@ -85,13 +85,58 @@ test('shipment selection includes the requested outbound and excludes voided and
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('practice/shipments/create')
-        ->where('initialOutboundId', $outbound->id)
-        ->has('availableOutbounds', 1)
-        ->where('availableOutbounds.0.id', $outbound->id)
-        ->where('availableOutbounds.0.remaining', 5)
-        ->where('availableOutbounds.0.recipient', 'Toko Bandung')
-        ->where('availableOutbounds.0.product_snapshot.name', $product->name));
+        ->where('initialTransactionId', $outbound->id)
+        ->has('availableTransactions', 1)
+        ->where('availableTransactions.0.id', $outbound->id)
+        ->where('availableTransactions.0.remaining', 5)
+        ->where('availableTransactions.0.recipient', 'Toko Bandung')
+        ->where('availableTransactions.0.product_snapshot.name', $product->name));
 });
+
+test('a shipment can allocate an existing stock transaction without changing stock', function (string $transactionType, string $shipmentType) {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $product = createWorkflowProduct($workspace);
+    $source = StockTransaction::factory()->for($workspace, 'workspace')->for($product)->create([
+        'type' => $transactionType,
+        'quantity' => 5,
+        'product_snapshot' => ['code' => $product->code, 'name' => $product->name, 'category' => $product->category, 'base_unit' => $product->base_unit],
+    ]);
+    $createUrl = route('practice.shipments.create', ['transaction_id' => $source->id]);
+
+    $this->actingAs($user)->get($createUrl)->assertInertia(fn (Assert $page) => $page
+        ->where('initialTransactionId', $source->id)
+        ->where('availableTransactions.0.type', $transactionType)
+        ->where('availableTransactions.0.remaining', 5));
+
+    $response = $this->post(route('practice.shipments.store'), [
+        ...shipmentWorkflowPayload([['stock_transaction_id' => $source->id, 'quantity' => 3]]),
+        'shipment_type' => $shipmentType,
+        'estimated_cost' => '250000.50',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+
+    $this->get($response->headers->get('Location'))->assertInertia(fn (Assert $page) => $page
+        ->where('shipment.estimated_cost', '250000.50')
+        ->where('shipment.items.0.stock_transaction.id', $source->id)
+        ->where('shipment.items.0.quantity', 3));
+    $this->get($createUrl)->assertInertia(fn (Assert $page) => $page->where('availableTransactions.0.remaining', 2));
+    $this->get(route('practice.products.show', $product))->assertInertia(fn (Assert $page) => $page->where('product.stock_good', 5));
+
+    if ($shipmentType === 'import') {
+        $shipment = Shipment::where('workspace_id', $workspace->id)->sole();
+        foreach (['shipped', 'in_transit', 'received'] as $status) {
+            $this->post(route('practice.shipments.status', $shipment), [
+                'status' => $status,
+                'received_date' => today()->toDateString(),
+            ])->assertSessionHasNoErrors();
+        }
+        $this->get(route('practice.inbound.create', ['shipment_item_id' => $shipment->items()->sole()->id]))->assertNotFound();
+    }
+})->with([
+    'Barang Masuk for a domestic shipment' => ['inbound', 'domestic'],
+    'Saldo Awal for an export shipment' => ['opening', 'export'],
+    'Barang Masuk for an import shipment' => ['inbound', 'import'],
+]);
 
 test('insufficient stock returns a useful error without recording an outbound transaction', function () {
     $user = User::factory()->create();
@@ -117,6 +162,42 @@ test('insufficient stock returns a useful error without recording an outbound tr
     $this->assertDatabaseCount('inventory_movements', 0);
 });
 
+test('Barang Masuk cannot be voided while its shipment is active', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $product = createWorkflowProduct($workspace);
+    $source = StockTransaction::factory()->for($workspace, 'workspace')->for($product)->create([
+        'quantity' => 3,
+        'product_snapshot' => ['code' => $product->code, 'name' => $product->name, 'category' => $product->category, 'base_unit' => $product->base_unit],
+    ]);
+    $this->actingAs($user)->post(route('practice.shipments.store'), shipmentWorkflowPayload([
+        ['stock_transaction_id' => $source->id, 'quantity' => 2],
+    ]))->assertSessionHasNoErrors();
+    $shipment = Shipment::where('workspace_id', $workspace->id)->sole();
+    $details = route('practice.inbound.show', $source);
+    $void = route('practice.inbound.void', $source);
+
+    $this->from($details)->post($void, ['reason' => 'Dokumen penerimaan dibatalkan.'])
+        ->assertSessionHasErrors(['void' => 'Transaksi ini masih digunakan oleh pengiriman aktif.']);
+    $this->post(route('practice.shipments.cancel', $shipment), ['reason' => 'Rencana pengiriman dibatalkan.'])
+        ->assertSessionHasNoErrors();
+    $this->from($details)->post($void, ['reason' => 'Dokumen penerimaan dibatalkan.'])->assertSessionHasNoErrors();
+    $this->get($details)->assertInertia(fn (Assert $page) => $page->whereNot('transaction.voided_at', null));
+});
+
+test('an allocation cannot use the same transaction twice in one shipment', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $source = createWorkflowOutbound(createWorkflowProduct($workspace));
+
+    $this->actingAs($user)->post(route('practice.shipments.store'), shipmentWorkflowPayload([
+        ['stock_transaction_id' => $source->id, 'quantity' => 3],
+        ['stock_transaction_id' => $source->id, 'quantity' => 3],
+    ]))->assertSessionHasErrors('items.1.stock_transaction_id');
+
+    $this->get(route('practice.shipments.index'))->assertInertia(fn (Assert $page) => $page->has('shipments.data', 0));
+});
+
 test('excess shipment allocation returns an error and rolls back the shipment', function () {
     $user = User::factory()->create();
     $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
@@ -129,7 +210,7 @@ test('excess shipment allocation returns an error and rolls back the shipment', 
         ]));
 
     $response->assertRedirect(route('practice.shipments.create'))
-        ->assertSessionHasErrors(['store' => 'Jumlah alokasi (6) melebihi sisa kuantitas transaksi keluar BK-QA-001 (Tersisa: 5 pcs).']);
+        ->assertSessionHasErrors(['store' => 'Jumlah alokasi (6) melebihi sisa kuantitas transaksi BK-QA-001 (Tersisa: 5 pcs).']);
     $this->assertDatabaseCount('shipments', 0);
     $this->assertDatabaseCount('shipment_items', 0);
     $this->assertDatabaseCount('shipment_status_histories', 0);
@@ -191,13 +272,130 @@ test('an export shipment can be scheduled and cancellation releases its outbound
     $response->assertSessionHasNoErrors()->assertRedirect(route('practice.shipments.show', $shipment));
     $this->assertDatabaseHas('shipment_items', ['shipment_id' => $shipment->id, 'stock_transaction_id' => $outbound->id, 'quantity' => 3]);
     $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'shipment_type' => 'export', 'transport_mode' => 'air']);
-    $this->get(route('practice.shipments.create'))->assertInertia(fn (Assert $page) => $page->where('availableOutbounds.0.remaining', 2));
+    $this->get(route('practice.shipments.create'))->assertInertia(fn (Assert $page) => $page->where('availableTransactions.0.remaining', 2));
 
     $this->post(route('practice.shipments.cancel', $shipment), ['reason' => 'Pengiriman uji dibatalkan.'])
         ->assertRedirect()->assertSessionHasNoErrors();
 
     $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'status' => 'cancelled']);
-    $this->get(route('practice.shipments.create'))->assertInertia(fn (Assert $page) => $page->where('availableOutbounds.0.remaining', 5));
+    $this->get(route('practice.shipments.create'))->assertInertia(fn (Assert $page) => $page->where('availableTransactions.0.remaining', 5));
+});
+
+test('a received import supplies muatan for manual Barang Masuk', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $product = createWorkflowProduct($workspace);
+    $this->actingAs($user)->post(route('practice.shipments.store'), [
+        ...shipmentWorkflowPayload([['product_id' => $product->id, 'quantity' => 2, 'stock_condition' => 'damaged']]),
+        'shipment_type' => 'import',
+    ])->assertSessionHasNoErrors();
+    $shipment = Shipment::where('workspace_id', $workspace->id)->sole();
+    $inboundFormUrl = route('practice.inbound.create', ['shipment_item_id' => $shipment->items()->sole()->id]);
+
+    $this->get($inboundFormUrl)->assertNotFound();
+
+    foreach (['shipped', 'in_transit', 'received'] as $status) {
+        $this->post(route('practice.shipments.status', $shipment), [
+            'status' => $status,
+            'received_date' => today()->toDateString(),
+        ])->assertSessionHasNoErrors();
+    }
+
+    $this->get($inboundFormUrl)
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('practice/inbound/create')
+        ->where('receivedItem.shipment_id', $shipment->id)
+        ->where('receivedItem.shipment_number', $shipment->shipment_number)
+        ->where('receivedItem.product_id', $product->id)
+        ->where('receivedItem.quantity', 2)
+        ->where('receivedItem.stock_condition', 'damaged'));
+
+    $this->get(route('practice.inbound.index'))->assertInertia(fn (Assert $page) => $page->has('transactions.data', 0));
+
+    $this->post(route('practice.inbound.store'), [
+        'idempotency_key' => (string) Str::uuid(),
+        'product_id' => $product->id,
+        'transaction_date' => today()->toDateString(),
+        'external_document_number' => $shipment->shipment_number,
+        'supplier' => $shipment->origin,
+        'stock_condition' => 'damaged',
+        'storage_location' => 'Rak 3',
+        'quantity' => 2,
+        'unit_price' => 5000,
+    ])->assertSessionHasNoErrors();
+
+    $this->get(route('practice.inbound.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('transactions.data', 1)
+        ->where('transactions.data.0.quantity', 2)
+        ->where('transactions.data.0.stock_condition', 'damaged'));
+
+    $this->actingAs(User::factory()->create())->get($inboundFormUrl)->assertNotFound();
+});
+
+test('a shipment receipt shows its reference and cargo only to the workspace owner', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $product = createWorkflowProduct($workspace);
+    $outbound = createWorkflowOutbound($product);
+    $this->actingAs($user)->post(route('practice.shipments.store'), [
+        ...shipmentWorkflowPayload([['stock_transaction_id' => $outbound->id, 'quantity' => 3]]),
+        'carrier_service' => 'Ekspedisi Mitra',
+        'tracking_number' => 'RESI-001',
+    ])->assertSessionHasNoErrors();
+    $shipment = Shipment::where('workspace_id', $workspace->id)->sole();
+    $printUrl = '/praktik/transportasi/'.$shipment->id.'/resi';
+
+    $this->get($printUrl)->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('practice/shipments/print')
+        ->where('shipment.shipment_number', $shipment->shipment_number)
+        ->where('shipment.tracking_number', 'RESI-001')
+        ->where('shipment.carrier_service', 'Ekspedisi Mitra')
+        ->where('shipment.destination', 'Toko Bandung')
+        ->where('shipment.items.0.product_name_snapshot', 'Produk QA')
+        ->where('shipment.items.0.quantity', 3));
+
+    $this->actingAs(User::factory()->create())->get($printUrl)->assertNotFound();
+});
+
+test('the receipt list finds a shipment by its carrier tracking number', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $outbound = createWorkflowOutbound(createWorkflowProduct($workspace));
+    $this->actingAs($user)->post(route('practice.shipments.store'), [
+        ...shipmentWorkflowPayload([['stock_transaction_id' => $outbound->id, 'quantity' => 1]]),
+        'tracking_number' => 'RESI-MITRA-001',
+    ])->assertSessionHasNoErrors();
+
+    $this->get('/praktik/transportasi/resi?search=MITRA-001')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('practice/shipments/index')
+            ->where('receiptOnly', true)
+            ->has('shipments.data', 1)
+            ->where('shipments.data.0.tracking_number', 'RESI-MITRA-001'));
+});
+
+test('multiple shipments on the same date get sequential shipment numbers', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $product = createWorkflowProduct($workspace);
+    $payload = [
+        ...shipmentWorkflowPayload([['product_id' => $product->id, 'quantity' => 1]]),
+        'shipment_type' => 'import',
+        'shipping_date' => '2026-10-23',
+        'estimated_arrival_date' => '2026-10-25',
+    ];
+    $this->actingAs($user);
+
+    $this->post(route('practice.shipments.store'), $payload)->assertRedirect()->assertSessionHasNoErrors();
+    $this->post(route('practice.shipments.store'), [
+        ...$payload,
+        'idempotency_key' => (string) Str::uuid(),
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->get(route('practice.shipments.index'))->assertInertia(fn (Assert $page) => $page
+        ->has('shipments.data', 2)
+        ->where('shipments.data.0.shipment_number', 'KRM-20261023-0002')
+        ->where('shipments.data.1.shipment_number', 'KRM-20261023-0001'));
 });
 
 test('every report exports a real XLSX archive', function (string $tab) {

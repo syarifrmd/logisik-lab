@@ -1,30 +1,20 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ChevronLeft,
-    Truck,
-    Ship,
-    Plane,
-    Calendar,
-    MapPin,
-    Package,
-    ArrowRight,
-    AlertCircle,
     CheckCircle2,
-    Clock,
     FileText,
     Plus,
-    X,
-    Upload,
     Paperclip,
     AlertTriangle,
-    Loader2,
+    Printer,
 } from 'lucide-react';
 import { useState } from 'react';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import { formatDate, formatRp } from '@/lib/format';
-import type { Shipment, ShipmentDocument } from '@/types';
+import type { Shipment } from '@/types';
 import practice from '@/routes/practice';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 type Props = {
     shipment: Shipment;
@@ -96,29 +86,29 @@ export default function ShipmentShow({ shipment }: Props) {
     };
 
     function handleAdvanceStatus(newStatus: string) {
-        if (!confirm(`Konfirmasi pembaruan status ke ${newStatus}?`)) return;
-        router.post(`/praktik/transportasi/${shipment.id}/status`, {
+        if (!confirm(`Ubah status menjadi ${statusConfig[newStatus].label}?`)) return;
+        router.post(practice.shipments.status.url(shipment.id), {
             status: newStatus,
         });
     }
 
     function handleCancelSubmit(e: React.FormEvent) {
         e.preventDefault();
-        cancelForm.post(`/praktik/transportasi/${shipment.id}/batal`, {
+        cancelForm.post(practice.shipments.cancel.url(shipment.id), {
             onSuccess: () => setCancelDialogOpen(false),
         });
     }
 
     function handleReceiveSubmit(e: React.FormEvent) {
         e.preventDefault();
-        receiveForm.post(`/praktik/transportasi/${shipment.id}/status`, {
+        receiveForm.post(practice.shipments.status.url(shipment.id), {
             onSuccess: () => setReceiveDialogOpen(false),
         });
     }
 
     function handleDocSubmit(e: React.FormEvent) {
         e.preventDefault();
-        docForm.post(`/praktik/transportasi/${shipment.id}/dokumen`, {
+        docForm.post(practice.shipments.document.url(shipment.id), {
             onSuccess: () => {
                 setDocDialogOpen(false);
                 docForm.reset();
@@ -127,32 +117,34 @@ export default function ShipmentShow({ shipment }: Props) {
     }
 
     const availableDocTypes = documentTypesByMode[shipment.transport_mode] ?? documentTypesByMode.land;
+    const isReceivedImport = shipment.shipment_type === 'import' && shipment.status === 'received';
+    const hasUnrecordedImportItems = isReceivedImport && shipment.items?.some((item) => item.stock_transaction_id === null);
+    const sourceLabels = { inbound: 'Barang Masuk', opening: 'Saldo Awal', outbound: 'Barang Keluar' };
+    const shipmentType = { domestic: 'Domestik', export: 'Ekspor', import: 'Impor' }[shipment.shipment_type];
 
     return (
         <PracticeLayout title={shipment.shipment_number}>
-            <div className="space-y-4">
+            <div className="grid items-start gap-4 xl:grid-cols-2">
                 {/* Header */}
-                <div className="flex items-center gap-2">
-                    <Link href="/praktik/transportasi" className="rounded-lg p-1.5 hover:bg-muted">
+                <header className="flex flex-wrap items-center gap-3 xl:col-span-2">
+                    <Link href={practice.shipments.index.url()} aria-label="Kembali ke Pengiriman" className="grid size-11 shrink-0 place-items-center rounded-lg border bg-card hover:bg-muted">
                         <ChevronLeft className="h-5 w-5" />
                     </Link>
-                    <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                            <h1 className="truncate text-base font-bold font-mono">{shipment.shipment_number}</h1>
-                            <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase">
-                                {shipment.shipment_type}
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">Detail Pengiriman</p>
+                    <div className="min-w-0 flex-1 basis-48">
+                        <p className="text-sm text-muted-foreground">Pengiriman {shipmentType}</p>
+                        <h1 className="text-xl font-semibold tracking-tight wrap-anywhere lg:text-3xl">{shipment.shipment_number}</h1>
                     </div>
-                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${status.color} ${status.bg}`}>
-                        {status.label}
-                    </span>
-                </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${status.color} ${status.bg}`}>{status.label}</span>
+                        <Button asChild variant="outline" className="min-h-11">
+                            <Link href={practice.shipments.print.url(shipment.id)}><Printer aria-hidden="true" /> Cetak Resi</Link>
+                        </Button>
+                    </div>
+                </header>
 
                 {/* Cancellation notice */}
                 {shipment.status === 'cancelled' && (
-                    <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 space-y-1">
+                    <div className="space-y-1 rounded-xl border border-destructive/30 bg-destructive/5 p-4 xl:col-span-2">
                         <div className="flex items-center gap-2 text-destructive font-bold text-xs">
                             <AlertTriangle className="h-4 w-4" />
                             <span>Pengiriman Dibatalkan</span>
@@ -164,10 +156,9 @@ export default function ShipmentShow({ shipment }: Props) {
 
                 {/* Status Progression Bar */}
                 {shipment.status !== 'cancelled' && (
-                    <div className="rounded-2xl bg-card p-4 shadow-sm border border-border/60 space-y-3">
+                    <div className="space-y-3 rounded-xl border bg-card p-4 xl:col-span-2">
                         <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-foreground">Alur Status</span>
-                            <span className="text-muted-foreground text-[11px]">4 Tahap Normal</span>
                         </div>
 
                         {/* Tracker steps */}
@@ -203,7 +194,7 @@ export default function ShipmentShow({ shipment }: Props) {
                         </div>
 
                         {/* Action Buttons depending on status */}
-                        <div className="pt-2 border-t border-border/40 flex gap-2">
+                        <div className="flex flex-wrap gap-2 border-t pt-2">
                             {shipment.status === 'scheduled' && (
                                 <>
                                     <button
@@ -244,26 +235,28 @@ export default function ShipmentShow({ shipment }: Props) {
                             )}
 
                             {shipment.status === 'received' && (
-                                <div className="w-full flex items-center justify-center gap-1.5 py-1 text-xs font-bold text-emerald-600 bg-emerald-50 rounded-xl">
+                                <div className="flex w-full items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
                                     <CheckCircle2 className="h-4 w-4" />
-                                    <span>Pengiriman Telah Selesai Diterima pada {formatDate(shipment.received_date)}</span>
+                                    <span>Pengiriman diterima pada {formatDate(shipment.received_date)}</span>
                                 </div>
                             )}
                         </div>
+
+                        {errors.status && !receiveDialogOpen && <p role="alert" className="text-sm text-destructive">{errors.status}</p>}
                     </div>
                 )}
 
                 {/* Section: Route & Transport */}
-                <div className="rounded-2xl bg-card p-4 shadow-sm border border-border/60 space-y-3">
-                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Rute & Kendaraan</h3>
+                <div className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+                    <h2 className="text-base font-semibold">Rute dan kendaraan</h2>
                     <div className="rounded-xl bg-muted/40 p-3 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-start justify-between gap-3 text-right">
                             <span className="text-muted-foreground">Asal:</span>
-                            <strong className="text-foreground">{shipment.origin} ({shipment.origin_country})</strong>
+                            <strong className="min-w-0 text-foreground wrap-anywhere">{shipment.origin} ({shipment.origin_country})</strong>
                         </div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-start justify-between gap-3 text-right">
                             <span className="text-muted-foreground">Tujuan:</span>
-                            <strong className="text-foreground">{shipment.destination} ({shipment.destination_country})</strong>
+                            <strong className="min-w-0 text-foreground wrap-anywhere">{shipment.destination} ({shipment.destination_country})</strong>
                         </div>
                         <div className="flex items-center justify-between pt-1 border-t border-border/40">
                             <span className="text-muted-foreground">Moda & Armada:</span>
@@ -278,7 +271,7 @@ export default function ShipmentShow({ shipment }: Props) {
                         {shipment.tracking_number && (
                             <div className="flex items-center justify-between">
                                 <span className="text-muted-foreground">No. Resi:</span>
-                                <span className="font-mono font-bold text-primary">{shipment.tracking_number}</span>
+                                <span className="min-w-0 text-right font-semibold text-primary wrap-anywhere">{shipment.tracking_number}</span>
                             </div>
                         )}
                         {shipment.driver_name && (
@@ -295,33 +288,50 @@ export default function ShipmentShow({ shipment }: Props) {
                 </div>
 
                 {/* Section: Allocated Items */}
-                <div className="rounded-2xl bg-card p-4 shadow-sm border border-border/60 space-y-3">
+                <div className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                            Barang Muatan ({shipment.items?.length ?? 0})
-                        </h3>
+                        <h2 className="text-base font-semibold">Barang muatan ({shipment.items?.length ?? 0})</h2>
                         <span className="text-xs font-bold text-foreground">
                             Total {parseFloat(shipment.total_weight_kg)} kg
                         </span>
                     </div>
 
+                    {hasUnrecordedImportItems && (
+                        <p className="text-sm text-muted-foreground">Catat penerimaan muatan dari Data Barang agar masuk ke riwayat dan stok.</p>
+                    )}
+
                     <div className="divide-y divide-border/40">
                         {shipment.items?.map((it) => (
-                            <div key={it.id} className="py-2.5 flex items-center justify-between text-xs">
-                                <div>
-                                    <div className="flex items-center gap-1.5">
+                            <div key={it.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5 text-sm">
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
                                         <span className="font-mono text-[10px] text-muted-foreground">{it.product_code_snapshot}</span>
                                         <span className="rounded bg-muted px-1 py-0.2 text-[9px] font-medium text-muted-foreground">{it.category_snapshot}</span>
                                     </div>
-                                    <p className="font-bold text-foreground mt-0.5">{it.product_name_snapshot}</p>
+                                    <p className="mt-0.5 font-semibold text-foreground wrap-anywhere">{it.product_name_snapshot}</p>
+                                    {it.stock_transaction && (
+                                        <p className="text-xs text-muted-foreground">
+                                            {sourceLabels[it.stock_transaction.type]} · {it.stock_transaction.transaction_number}
+                                        </p>
+                                    )}
                                     <p className="text-[11px] text-muted-foreground">
                                         Kondisi: {it.stock_condition === 'good' ? 'Baik' : 'Rusak'}
                                     </p>
                                 </div>
-                                <div className="text-right">
+                                <div className="flex shrink-0 flex-col items-end gap-1 text-right">
                                     <strong className="text-sm font-extrabold text-foreground">
                                         {it.quantity} {it.base_unit_snapshot}
                                     </strong>
+                                    {isReceivedImport && it.stock_transaction_id === null && (it.product && !it.product.archived_at ? (
+                                        <Link
+                                            href={practice.inbound.create.url({ query: { shipment_item_id: it.id } })}
+                                            className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:bg-primary/10"
+                                        >
+                                            Catat Barang Masuk
+                                        </Link>
+                                    ) : (
+                                        <span className="text-xs text-muted-foreground">Barang tidak aktif</span>
+                                    ))}
                                 </div>
                             </div>
                         ))}
@@ -329,7 +339,7 @@ export default function ShipmentShow({ shipment }: Props) {
                 </div>
 
                 {/* Section: Documents */}
-                <div className="rounded-2xl bg-card p-4 shadow-sm border border-border/60 space-y-3">
+                <div className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
                     <div className="flex items-center justify-between">
                         <div>
                             <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -386,7 +396,7 @@ export default function ShipmentShow({ shipment }: Props) {
 
                 {/* Section: Status History Timeline */}
                 {shipment.status_histories && shipment.status_histories.length > 0 && (
-                    <div className="rounded-2xl bg-card p-4 shadow-sm border border-border/60 space-y-3">
+                    <div className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
                         <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Histori Perubahan Status</h3>
                         <div className="space-y-2 text-xs">
                             {shipment.status_histories.map((hist) => (
@@ -461,6 +471,9 @@ export default function ShipmentShow({ shipment }: Props) {
                                 required
                             />
                         </div>
+                        {(receiveForm.errors.received_date || receiveForm.errors.status) && (
+                            <p role="alert" className="text-sm text-destructive">{receiveForm.errors.received_date ?? receiveForm.errors.status}</p>
+                        )}
                         <button
                             type="submit"
                             disabled={receiveForm.processing}

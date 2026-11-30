@@ -7,8 +7,10 @@ import {
     Boxes,
     ChevronRight,
     Package,
+    Truck,
 } from 'lucide-react';
 import PracticeLayout from '@/layouts/practice/practice-layout';
+import practice from '@/routes/practice';
 
 type Stats = {
     product_count: number;
@@ -54,89 +56,105 @@ export default function PracticeHome({ stats, classrooms }: Props) {
     ];
 
     const quickActions = [
-        { label: 'Data Barang', href: '/praktik/barang', icon: Package },
+        {
+            label: 'Data Barang',
+            href: practice.products.index.url(),
+            icon: Package,
+        },
         {
             label: 'Barang Masuk',
-            href: '/praktik/barang-masuk',
+            href: practice.inbound.index.url(),
             icon: ArrowDownToLine,
         },
         {
             label: 'Barang Keluar',
-            href: '/praktik/barang-keluar',
+            href: practice.outbound.index.url(),
             icon: ArrowUpFromLine,
+        },
+        {
+            label: 'Pengiriman',
+            href: practice.shipments.index.url(),
+            icon: Truck,
         },
     ];
 
     return (
         <PracticeLayout title="Beranda">
-            <div className="space-y-5">
-                <header className="flex items-center justify-between gap-3">
-                    <div>
-                        <p className="text-xs font-medium text-muted-foreground">
-                            Beranda praktik
-                        </p>
-                        <h1 className="mt-1 text-xl font-bold tracking-tight">
-                            Halo, {auth.user.name}
-                        </h1>
-                    </div>
-                    <img
-                        src="/images/logo.png"
-                        alt="AS LogiEdu"
-                        className="size-10 rounded-xl object-cover"
-                    />
+            <div className="space-y-5 lg:space-y-6">
+                <header className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-5 sm:p-6">
+                    <p className="text-sm font-medium text-primary">
+                        Ruang praktik
+                    </p>
+                    <h1 className="mt-1 text-2xl font-semibold tracking-tight wrap-anywhere lg:text-3xl">
+                        Halo, {auth.user.name}
+                    </h1>
                 </header>
-                <StudentClassroomCard classrooms={classrooms} />
-                <section className="overflow-hidden rounded-2xl border bg-card">
-                    <div className="border-b px-4 py-3">
-                        <h2 className="text-sm font-semibold">Ringkasan stok</h2>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                            Kondisi data praktik saat ini
-                        </p>
-                    </div>
-                    <div className="grid grid-cols-2 divide-x divide-y">
-                    {statCards.map((card) => {
-                        const Icon = card.icon;
-                        return (
-                            <div key={card.label} className="p-4">
-                                <Icon className="mb-3 size-4 text-primary" />
-                                <p className="text-2xl font-bold">
-                                    {card.value}
-                                </p>
-                                <p className="mt-1 text-xs font-medium">
-                                    {card.label}
-                                </p>
-                                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                    {card.sublabel}
-                                </p>
-                            </div>
-                        );
-                    })}
-                    </div>
-                </section>
 
-                <section className="overflow-hidden rounded-2xl border bg-card">
-                    <div className="border-b px-4 py-3">
-                        <h2 className="text-sm font-semibold">Mulai dari sini</h2>
-                    </div>
-                    <div className="divide-y">
-                        {quickActions.map((action) => {
-                            const Icon = action.icon;
+                <section className="overflow-hidden rounded-xl border bg-card">
+                    <h2 className="border-b px-4 py-3 text-base font-semibold">
+                        Ringkasan stok
+                    </h2>
+                    <div className="grid grid-cols-2 gap-px bg-border xl:grid-cols-4">
+                        {statCards.map((card) => {
+                            const Icon = card.icon;
                             return (
-                                <Link
-                                    key={action.href}
-                                    href={action.href}
-                                    className="flex min-h-14 items-center gap-3 px-4 transition-colors hover:bg-muted/60"
+                                <div
+                                    key={card.label}
+                                    className="min-w-0 bg-card p-4"
                                 >
-                                    <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                        <Icon className="size-4" />
-                                    </span>
-                                    <span className="flex-1 text-sm font-medium">{action.label}</span>
-                                    <ChevronRight className="size-4 text-muted-foreground" />
-                                </Link>
+                                    <Icon
+                                        className="mb-3 size-4 text-primary"
+                                        aria-hidden="true"
+                                    />
+                                    <p className="text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums">
+                                        {card.value}
+                                    </p>
+                                    <p className="mt-1 text-sm font-medium">
+                                        {card.label}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                        {card.sublabel}
+                                    </p>
+                                </div>
                             );
                         })}
                     </div>
                 </section>
+
+                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+                    <section className="overflow-hidden rounded-xl border bg-card">
+                        <h2 className="border-b px-4 py-3 text-base font-semibold">
+                            Akses cepat
+                        </h2>
+                        <div className="divide-y">
+                            {quickActions.map((action) => {
+                                const Icon = action.icon;
+                                return (
+                                    <Link
+                                        key={action.href}
+                                        href={action.href}
+                                        className="flex min-h-14 items-center gap-3 px-4 hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                                    >
+                                        <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+                                            <Icon
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <span className="flex-1 text-sm font-medium">
+                                            {action.label}
+                                        </span>
+                                        <ChevronRight
+                                            className="size-4 text-muted-foreground"
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    </section>
+                    <StudentClassroomCard classrooms={classrooms} />
+                </div>
             </div>
         </PracticeLayout>
     );

@@ -41,7 +41,7 @@ export default function PwaInstallPrompt() {
     }
 
     return (
-        <div className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-primary/20 bg-card p-3 text-card-foreground shadow-lg lg:bottom-4">
+        <div className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-primary/20 bg-card p-3 text-card-foreground shadow-lg lg:bottom-4 print:hidden">
             <img
                 src="/images/logo.png"
                 alt=""

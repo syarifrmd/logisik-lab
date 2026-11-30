@@ -1,319 +1,402 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
-    Truck,
-    Ship,
-    Plane,
-    Plus,
-    Search,
-    X,
-    Filter,
-    ChevronRight,
-    Calendar,
-    MapPin,
-    Package,
     ArrowRight,
-    AlertCircle,
-    CheckCircle2,
-    Clock,
-    RotateCcw,
+    Calendar,
+    ChevronRight,
+    Package,
+    Plus,
+    Printer,
+    Search,
+    Truck,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import { formatDate, formatRp } from '@/lib/format';
-import type { Paginated, Shipment } from '@/types';
 import practice from '@/routes/practice';
+import type { Paginated, Shipment } from '@/types';
+
+type Filters = {
+    search?: string;
+    shipment_type?: string;
+    transport_mode?: string;
+    status?: string;
+    shipping_date?: string;
+};
 
 type Props = {
     shipments: Paginated<Shipment>;
-    filters: {
-        search?: string;
-        shipment_type?: string;
-        transport_mode?: string;
-        status?: string;
-        shipping_date?: string;
-    };
+    filters: Filters;
+    receiptOnly: boolean;
 };
 
-const statusConfig: Record<string, { label: string; color: string; bg: string }> = {
-    scheduled: { label: 'Dijadwalkan', color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },
-    shipped: { label: 'Dikirim', color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
-    in_transit: { label: 'Dalam Perjalanan', color: 'text-indigo-700', bg: 'bg-indigo-50 border-indigo-200' },
-    received: { label: 'Diterima', color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
-    cancelled: { label: 'Dibatalkan', color: 'text-rose-700', bg: 'bg-rose-50 border-rose-200' },
+const statuses: Record<
+    Shipment['status'],
+    { label: string; className: string }
+> = {
+    scheduled: {
+        label: 'Dijadwalkan',
+        className: 'bg-amber-100 text-amber-900',
+    },
+    shipped: { label: 'Dikirim', className: 'bg-blue-100 text-blue-900' },
+    in_transit: {
+        label: 'Dalam perjalanan',
+        className: 'bg-indigo-100 text-indigo-900',
+    },
+    received: {
+        label: 'Diterima',
+        className: 'bg-emerald-100 text-emerald-900',
+    },
+    cancelled: { label: 'Dibatalkan', className: 'bg-rose-100 text-rose-900' },
 };
 
-const typeLabel: Record<string, string> = {
-    domestic: 'Domestik',
-    export: 'Ekspor',
-    import: 'Impor',
-};
+const typeLabels = { domestic: 'Domestik', export: 'Ekspor', import: 'Impor' };
+const modeLabels = { land: 'Darat', sea: 'Laut', air: 'Udara' };
+const filterClass =
+    'min-h-11 w-full min-w-0 rounded-lg border bg-card px-3 text-sm focus-visible:outline-2 focus-visible:outline-primary';
 
-const ModeIcon = ({ mode, className = 'h-4 w-4' }: { mode: string; className?: string }) => {
-    if (mode === 'sea') return <Ship className={className} />;
-    if (mode === 'air') return <Plane className={className} />;
-    return <Truck className={className} />;
-};
-
-export default function ShipmentIndex({ shipments, filters }: Props) {
+export default function ShipmentIndex({
+    shipments,
+    filters,
+    receiptOnly,
+}: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
-    const [selectedType, setSelectedType] = useState(filters.shipment_type ?? '');
-    const [selectedStatus, setSelectedStatus] = useState(filters.status ?? '');
-    const [selectedMode, setSelectedMode] = useState(filters.transport_mode ?? '');
+    const title = receiptOnly ? 'Cetak Resi' : 'Pengiriman';
+    const listUrl = receiptOnly
+        ? practice.shipments.receipts.url()
+        : practice.shipments.index.url();
+    const hasFilters = Object.values(filters).some(Boolean);
 
-    function applyFilter(key: string, val: string) {
-        const nextFilters = {
-            search: search || undefined,
-            shipment_type: selectedType || undefined,
-            status: selectedStatus || undefined,
-            transport_mode: selectedMode || undefined,
-            [key]: val || undefined,
-        };
-        router.get('/praktik/transportasi', nextFilters, { preserveState: true });
-    }
-
-    function handleSearchSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        applyFilter('search', search);
+    function applyFilter(key: keyof Filters, value: string) {
+        router.get(
+            listUrl,
+            { ...filters, search, [key]: value || undefined },
+            { preserveState: true, preserveScroll: true },
+        );
     }
 
     return (
-        <PracticeLayout title="Transportasi & Pengiriman">
-            <div className="space-y-4">
-                {/* Header */}
-                <div className="flex items-center justify-between">
+        <PracticeLayout title={title}>
+            <div className="space-y-5">
+                <header className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight text-foreground">
-                            Pengiriman
+                        <h1 className="text-2xl font-semibold tracking-tight lg:text-3xl">
+                            {title}
                         </h1>
-                        <p className="text-xs text-muted-foreground">
-                            Manajemen transportasi barang logistik
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {receiptOnly
+                                ? 'Pilih pengiriman untuk membuka dan mencetak resinya.'
+                                : 'Jadwalkan pengiriman dan pantau statusnya.'}
                         </p>
                     </div>
-                    <Link
-                        href="/praktik/transportasi/create"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 transition-all active:scale-[0.98]"
-                    >
-                        <Plus className="h-4 w-4" />
-                        <span>Jadwalkan</span>
-                    </Link>
-                </div>
+                    {!receiptOnly && (
+                        <Button asChild className="min-h-11">
+                            <Link href={practice.shipments.create.url()}>
+                                <Plus aria-hidden="true" /> Jadwalkan Pengiriman
+                            </Link>
+                        </Button>
+                    )}
+                </header>
 
-                {/* Search Bar */}
-                <form onSubmit={handleSearchSubmit} className="relative">
-                    <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                        type="text"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Cari nomor pengiriman, asal, atau tujuan..."
-                        className="w-full rounded-2xl border border-input bg-card py-2.5 pl-10 pr-10 text-sm shadow-sm transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    />
-                    {search && (
-                        <button
-                            type="button"
+                <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+                    <form
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            applyFilter('search', search.trim());
+                        }}
+                        className="flex gap-2"
+                    >
+                        <div className="relative min-w-0 flex-1">
+                            <Search
+                                className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <input
+                                type="search"
+                                aria-label="Cari pengiriman"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="Cari nomor, asal, atau tujuan"
+                                className={`${filterClass} pl-9`}
+                            />
+                        </div>
+                        <Button
+                            type="submit"
+                            variant="secondary"
+                            className="min-h-11"
+                        >
+                            Cari
+                        </Button>
+                    </form>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <select
+                            aria-label="Jenis pengiriman"
+                            value={filters.shipment_type ?? ''}
+                            onChange={(event) =>
+                                applyFilter('shipment_type', event.target.value)
+                            }
+                            className={filterClass}
+                        >
+                            <option value="">Semua jenis</option>
+                            {Object.entries(typeLabels).map(
+                                ([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ),
+                            )}
+                        </select>
+                        <select
+                            aria-label="Status pengiriman"
+                            value={filters.status ?? ''}
+                            onChange={(event) =>
+                                applyFilter('status', event.target.value)
+                            }
+                            className={filterClass}
+                        >
+                            <option value="">Semua status</option>
+                            {Object.entries(statuses).map(([value, status]) => (
+                                <option key={value} value={value}>
+                                    {status.label}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            aria-label="Moda transportasi"
+                            value={filters.transport_mode ?? ''}
+                            onChange={(event) =>
+                                applyFilter(
+                                    'transport_mode',
+                                    event.target.value,
+                                )
+                            }
+                            className={filterClass}
+                        >
+                            <option value="">Semua moda</option>
+                            {Object.entries(modeLabels).map(
+                                ([value, label]) => (
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
+                                ),
+                            )}
+                        </select>
+                        <input
+                            type="date"
+                            aria-label="Tanggal kirim"
+                            value={filters.shipping_date ?? ''}
+                            onChange={(event) =>
+                                applyFilter('shipping_date', event.target.value)
+                            }
+                            className={filterClass}
+                        />
+                    </div>
+                    {hasFilters && (
+                        <Button
+                            variant="ghost"
                             onClick={() => {
                                 setSearch('');
-                                applyFilter('search', '');
+                                router.get(
+                                    listUrl,
+                                    {},
+                                    {
+                                        preserveState: true,
+                                        preserveScroll: true,
+                                    },
+                                );
                             }}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         >
-                            <X className="h-4 w-4" />
-                        </button>
-                    )}
-                </form>
-
-                {/* Filter Chips: Shipment Type */}
-                <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-                    {[
-                        { val: '', label: 'Semua Jenis' },
-                        { val: 'domestic', label: 'Domestik' },
-                        { val: 'export', label: 'Ekspor' },
-                        { val: 'import', label: 'Impor' },
-                    ].map((t) => (
-                        <button
-                            key={t.val}
-                            type="button"
-                            onClick={() => {
-                                setSelectedType(t.val);
-                                applyFilter('shipment_type', t.val);
-                            }}
-                            className={`flex-shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
-                                selectedType === t.val
-                                    ? 'bg-primary text-primary-foreground shadow-sm'
-                                    : 'bg-card text-muted-foreground hover:bg-muted border border-border/60'
-                            }`}
-                        >
-                            {t.label}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Secondary Filter: Status */}
-                <div className="flex gap-2 items-center">
-                    <select
-                        value={selectedStatus}
-                        onChange={(e) => {
-                            setSelectedStatus(e.target.value);
-                            applyFilter('status', e.target.value);
-                        }}
-                        className="rounded-xl border border-input bg-card py-1.5 px-3 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
-                    >
-                        <option value="">Semua Status</option>
-                        <option value="scheduled">Dijadwalkan</option>
-                        <option value="shipped">Dikirim</option>
-                        <option value="in_transit">Dalam Perjalanan</option>
-                        <option value="received">Diterima</option>
-                        <option value="cancelled">Dibatalkan</option>
-                    </select>
-
-                    <select
-                        value={selectedMode}
-                        onChange={(e) => {
-                            setSelectedMode(e.target.value);
-                            applyFilter('transport_mode', e.target.value);
-                        }}
-                        className="rounded-xl border border-input bg-card py-1.5 px-3 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
-                    >
-                        <option value="">Semua Moda</option>
-                        <option value="land">Darat</option>
-                        <option value="sea">Laut</option>
-                        <option value="air">Udara</option>
-                    </select>
-
-                    {(selectedStatus || selectedMode || selectedType || search) && (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setSearch('');
-                                setSelectedType('');
-                                setSelectedStatus('');
-                                setSelectedMode('');
-                                router.get('/praktik/transportasi', {}, { preserveState: true });
-                            }}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline ml-auto"
-                        >
-                            <RotateCcw className="h-3 w-3" />
-                            <span>Reset</span>
-                        </button>
+                            Reset filter
+                        </Button>
                     )}
                 </div>
 
-                {/* Shipment List */}
                 {shipments.data.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed bg-card/50 p-8 text-center space-y-2">
-                        <Truck className="h-12 w-12 text-muted-foreground/40" />
-                        <h3 className="text-sm font-semibold text-foreground">
-                            Belum Ada Data Pengiriman
-                        </h3>
-                        <p className="text-xs text-muted-foreground max-w-xs">
-                            Jadwalkan pengiriman pertama Anda untuk mengalokasikan barang keluar dan melatih manajemen transportasi.
+                    <div className="grid justify-items-center gap-2 rounded-xl border border-dashed bg-card px-4 py-10 text-center">
+                        <Truck
+                            className="size-8 text-primary"
+                            aria-hidden="true"
+                        />
+                        <h2 className="text-base font-semibold">
+                            {hasFilters
+                                ? 'Pengiriman tidak ditemukan'
+                                : 'Belum ada pengiriman'}
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            {hasFilters
+                                ? 'Coba kata kunci lain atau reset filter.'
+                                : receiptOnly
+                                  ? 'Resi tersedia setelah pengiriman dijadwalkan.'
+                                  : 'Gunakan tombol Jadwalkan Pengiriman untuk memulai.'}
                         </p>
-                        <Link
-                            href="/praktik/transportasi/create"
-                            className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground"
-                        >
-                            <Plus className="h-3.5 w-3.5" />
-                            <span>Buat Jadwal Pengiriman</span>
-                        </Link>
                     </div>
                 ) : (
-                    <div className="space-y-3">
+                    <div className="grid gap-3 md:grid-cols-2">
                         {shipments.data.map((shipment) => {
-                            const status = statusConfig[shipment.status] ?? {
+                            const status = statuses[shipment.status] ?? {
                                 label: shipment.status,
-                                color: 'text-muted-foreground',
-                                bg: 'bg-muted border-border',
+                                className: 'bg-muted text-muted-foreground',
                             };
-                            const totalQty = shipment.items?.reduce((sum, it) => sum + it.quantity, 0) ?? 0;
+                            const href = receiptOnly
+                                ? practice.shipments.print.url(shipment.id)
+                                : practice.shipments.show.url(shipment.id);
+                            const itemQuantity =
+                                shipment.items?.reduce(
+                                    (sum, item) => sum + item.quantity,
+                                    0,
+                                ) ?? 0;
 
                             return (
-                                <Link
+                                <article
                                     key={shipment.id}
-                                    href={`/praktik/transportasi/${shipment.id}`}
-                                    className="group block rounded-2xl border border-border/60 bg-card p-4 shadow-sm transition-all hover:border-primary/40 hover:shadow-md"
+                                    className="flex min-w-0 flex-col rounded-xl border bg-card"
                                 >
-                                    {/* Top Row: Number, Type & Status */}
-                                    <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2.5">
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-mono text-xs font-bold text-foreground">
+                                    <div className="flex flex-1 flex-col gap-3 p-4">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-sm font-semibold tracking-tight">
                                                 {shipment.shipment_number}
                                             </span>
-                                            <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase">
-                                                {typeLabel[shipment.shipment_type] ?? shipment.shipment_type}
+                                            <span
+                                                className={`rounded-md px-2 py-1 text-xs font-semibold ${status.className}`}
+                                            >
+                                                {status.label}
                                             </span>
                                         </div>
-                                        <span
-                                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${status.color} ${status.bg}`}
-                                        >
-                                            {status.label}
-                                        </span>
-                                    </div>
-
-                                    {/* Route Section */}
-                                    <div className="my-3 space-y-1.5">
-                                        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                                            <span className="truncate max-w-[130px]">{shipment.origin}</span>
-                                            <ArrowRight className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                                            <span className="truncate max-w-[130px]">{shipment.destination}</span>
-                                        </div>
-                                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                                            <div className="flex items-center gap-1">
-                                                <ModeIcon mode={shipment.transport_mode} className="h-3.5 w-3.5 text-primary" />
-                                                <span>{shipment.fleet_type}</span>
+                                        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 border-y py-3 text-sm">
+                                            <div>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Asal
+                                                </p>
+                                                <p className="mt-0.5 font-medium wrap-anywhere">
+                                                    {shipment.origin}
+                                                </p>
                                             </div>
-                                            <span>·</span>
-                                            <div className="flex items-center gap-1">
-                                                <Calendar className="h-3.5 w-3.5" />
-                                                <span>{formatDate(shipment.shipping_date)}</span>
+                                            <ArrowRight
+                                                className="mt-4 size-4 text-primary"
+                                                aria-hidden="true"
+                                            />
+                                            <div>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Tujuan
+                                                </p>
+                                                <p className="mt-0.5 font-medium wrap-anywhere">
+                                                    {shipment.destination}
+                                                </p>
                                             </div>
                                         </div>
-                                    </div>
-
-                                    {/* Bottom Meta & Arrow */}
-                                    <div className="flex items-center justify-between border-t border-border/40 pt-2.5 text-xs">
-                                        <div className="flex items-center gap-3">
-                                            <span className="text-muted-foreground">
-                                                Muatan: <strong className="text-foreground">{totalQty} unit ({parseFloat(shipment.total_weight_kg)} kg)</strong>
+                                        <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Calendar
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                {formatDate(
+                                                    shipment.shipping_date,
+                                                )}
                                             </span>
-                                            <span className="text-muted-foreground">
-                                                Biaya: <strong className="text-foreground">{formatRp(shipment.estimated_cost)}</strong>
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Truck
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                                {
+                                                    modeLabels[
+                                                        shipment.transport_mode
+                                                    ]
+                                                }{' '}
+                                                ·{' '}
+                                                {
+                                                    typeLabels[
+                                                        shipment.shipment_type
+                                                    ]
+                                                }
                                             </span>
+                                            {!receiptOnly && (
+                                                <>
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <Package
+                                                            className="size-4"
+                                                            aria-hidden="true"
+                                                        />
+                                                        {itemQuantity} unit (
+                                                        {Number(
+                                                            shipment.total_weight_kg,
+                                                        )}{' '}
+                                                        kg)
+                                                    </span>
+                                                    <span>
+                                                        {shipment.fleet_type}
+                                                    </span>
+                                                    <span className="tabular-nums">
+                                                        {formatRp(
+                                                            shipment.estimated_cost,
+                                                        )}
+                                                    </span>
+                                                </>
+                                            )}
                                         </div>
-                                        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+                                        {shipment.tracking_number && (
+                                            <p className="text-xs wrap-anywhere text-muted-foreground">
+                                                Resi pengangkut{' '}
+                                                <span className="font-semibold text-foreground">
+                                                    {shipment.tracking_number}
+                                                </span>
+                                            </p>
+                                        )}
                                     </div>
-                                </Link>
+                                    <Link
+                                        href={href}
+                                        className="flex min-h-11 items-center justify-between gap-2 rounded-b-xl border-t px-4 text-sm font-semibold text-primary hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
+                                    >
+                                        {receiptOnly
+                                            ? 'Buka Resi'
+                                            : 'Lihat Detail'}
+                                        {receiptOnly ? (
+                                            <Printer
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            <ChevronRight
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        )}
+                                    </Link>
+                                </article>
                             );
                         })}
                     </div>
                 )}
 
-                {/* Pagination */}
                 {shipments.last_page > 1 && (
-                    <div className="flex items-center justify-between border-t border-border/60 pt-4">
-                        <p className="text-xs text-muted-foreground">
-                            Halaman {shipments.current_page} dari {shipments.last_page} ({shipments.total} pengiriman)
+                    <nav
+                        aria-label="Halaman pengiriman"
+                        className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"
+                    >
+                        <p className="text-sm text-muted-foreground">
+                            Halaman {shipments.current_page} dari{' '}
+                            {shipments.last_page}
                         </p>
-                        <div className="flex items-center gap-2">
+                        <div className="flex gap-2">
                             {shipments.prev_page_url && (
-                                <Link
-                                    href={shipments.prev_page_url}
-                                    preserveState
-                                    className="rounded-lg border border-input bg-card px-2.5 py-1 text-xs font-medium hover:bg-muted"
-                                >
-                                    Sebelumnya
-                                </Link>
+                                <Button asChild variant="outline">
+                                    <Link href={shipments.prev_page_url}>
+                                        Sebelumnya
+                                    </Link>
+                                </Button>
                             )}
                             {shipments.next_page_url && (
-                                <Link
-                                    href={shipments.next_page_url}
-                                    preserveState
-                                    className="rounded-lg border border-input bg-card px-2.5 py-1 text-xs font-medium hover:bg-muted"
-                                >
-                                    Selanjutnya
-                                </Link>
+                                <Button asChild variant="outline">
+                                    <Link href={shipments.next_page_url}>
+                                        Selanjutnya
+                                    </Link>
+                                </Button>
                             )}
                         </div>
-                    </div>
+                    </nav>
                 )}
             </div>
         </PracticeLayout>

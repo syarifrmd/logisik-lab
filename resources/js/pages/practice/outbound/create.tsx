@@ -1,6 +1,7 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft, Loader2, Camera } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { RupiahInput } from '@/components/practice/rupiah-input';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import BarcodeScannerModal from '@/components/practice/barcode-scanner-modal';
 import { formatRp, generateUuid } from '@/lib/format';
@@ -259,20 +260,13 @@ export default function OutboundCreate({ products }: Props) {
                             </Field>
 
                             <Field label="Harga Satuan *" error={errors.unit_price}>
-                                <div className="relative">
-                                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">Rp</span>
-                                    <input
-                                        type="number"
-                                        inputMode="numeric"
-                                        min="0"
-                                        step="1"
-                                        value={data.unit_price}
-                                        onChange={(e) => setData('unit_price', e.target.value)}
-                                        placeholder="0"
-                                        className={`${inputClass(errors.unit_price)} pl-7`}
-                                        required
-                                    />
-                                </div>
+                                <RupiahInput
+                                    label="Harga satuan"
+                                    value={data.unit_price}
+                                    onChange={(value) => setData('unit_price', value)}
+                                    invalid={Boolean(errors.unit_price)}
+                                    required
+                                />
                             </Field>
                         </div>
 
