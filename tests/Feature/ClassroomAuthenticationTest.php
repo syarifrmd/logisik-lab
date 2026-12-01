@@ -32,52 +32,56 @@ test('registration rejects a missing or closed classroom', function (bool $hasCl
     $this->assertDatabaseMissing('users', ['email' => 'rejected@example.com']);
 })->with(['missing class' => false, 'closed class' => true]);
 
-test('student login checks membership in the selected classroom', function () {
+test('an enrolled student logs in with email and password', function () {
     $classroom = Classroom::factory()->create();
     $student = User::factory()->for($classroom)->create();
 
-    $response = $this->post(route('login.store'), ['email' => $student->email, 'password' => 'password', 'login_role' => 'student', 'classroom_id' => $classroom->id]);
+    $response = $this->post(route('login.store'), ['email' => $student->email, 'password' => 'password']);
 
     $response->assertSessionHasNoErrors()->assertRedirect('/praktik');
     $this->assertAuthenticatedAs($student);
 });
 
-test('student login rejects the wrong classroom even with the correct password', function () {
+test('a classroom sent at login does not change the enrolled classroom', function () {
     $classroom = Classroom::factory()->create();
     $otherClassroom = Classroom::factory()->create();
     $student = User::factory()->for($classroom)->create();
 
-    $response = $this->post(route('login.store'), ['email' => $student->email, 'password' => 'password', 'login_role' => 'student', 'classroom_id' => $otherClassroom->id]);
+    $response = $this->post(route('login.store'), [
+        'email' => $student->email, 'password' => 'password',
+        'classroom_id' => $otherClassroom->id,
+    ]);
 
-    $response->assertSessionHasErrors(['classroom_id' => 'Kelas tidak sesuai dengan akun siswa.']);
-    $this->assertGuest();
+    $response->assertSessionHasNoErrors()->assertRedirect('/praktik');
+    $this->assertAuthenticatedAs($student);
     $this->assertDatabaseHas('users', ['id' => $student->id, 'classroom_id' => $classroom->id]);
 });
 
 test('teacher login redirects to the teacher dashboard without needing a class', function () {
     $teacher = User::factory()->admin()->create();
 
-    $response = $this->post(route('login.store'), ['email' => $teacher->email, 'password' => 'password', 'login_role' => 'admin']);
+    $response = $this->post(route('login.store'), ['email' => $teacher->email, 'password' => 'password']);
 
     $response->assertSessionHasNoErrors()->assertRedirect('/admin');
     $this->assertAuthenticatedAs($teacher);
 });
 
-test('selecting the teacher login tab does not grant a student teacher access', function () {
+test('a role sent at login does not grant a student teacher access', function () {
     $student = User::factory()->create();
 
     $response = $this->post(route('login.store'), ['email' => $student->email, 'password' => 'password', 'login_role' => 'admin']);
 
-    $response->assertSessionHasErrors('email');
-    $this->assertGuest();
+    $response->assertSessionHasNoErrors()->assertRedirect('/praktik');
+    $this->assertAuthenticatedAs($student);
+    $this->get(route('admin.dashboard'))->assertForbidden();
     $this->assertDatabaseHas('users', ['id' => $student->id, 'role' => 'student']);
 });
 
-test('closed classrooms remain available for existing students to log in', function () {
+test('students in closed classrooms can log in while new registrations cannot select them', function () {
     $classroom = Classroom::factory()->create(['is_active' => false]);
     $student = User::factory()->for($classroom)->create();
 
-    $response = $this->post(route('login.store'), ['email' => $student->email, 'password' => 'password', 'classroom_id' => $classroom->id]);
+    $response = $this->post(route('login.store'), ['email' => $student->email, 'password' => 'password']);
 
     $response->assertSessionHasNoErrors()->assertRedirect('/praktik');
     $this->assertAuthenticatedAs($student);

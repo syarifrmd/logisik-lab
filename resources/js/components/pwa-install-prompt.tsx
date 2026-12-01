@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 type BeforeInstallPromptEvent = Event & {
@@ -5,7 +6,12 @@ type BeforeInstallPromptEvent = Event & {
     userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
 
-export default function PwaInstallPrompt() {
+export default function PwaInstallPrompt({
+    initialPageName,
+}: {
+    initialPageName: string;
+}) {
+    const [pageName, setPageName] = useState(initialPageName);
     const [installEvent, setInstallEvent] =
         useState<BeforeInstallPromptEvent | null>(null);
     const [visible, setVisible] = useState(false);
@@ -29,7 +35,15 @@ export default function PwaInstallPrompt() {
             );
     }, []);
 
-    if (!visible || !installEvent) {
+    useEffect(
+        () =>
+            router.on('navigate', ({ detail }) =>
+                setPageName(detail.page.component),
+            ),
+        [],
+    );
+
+    if (!visible || !installEvent || pageName === 'auth/login') {
         return null;
     }
 

@@ -1,8 +1,4 @@
 import { Form, Head } from '@inertiajs/react';
-import { useState } from 'react';
-import { GraduationCap, ShieldCheck } from 'lucide-react';
-import ClassroomSelect from '@/components/classroom-select';
-import type { Classroom } from '@/types/classroom';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -18,14 +14,21 @@ import { request } from '@/routes/password';
 type Props = {
     status?: string;
     canResetPassword: boolean;
-    classrooms: Classroom[];
 };
 
-export default function Login({ status, canResetPassword, classrooms }: Props) {
-    const [role, setRole] = useState<'student' | 'admin'>('student');
+export default function Login({ status, canResetPassword }: Props) {
     return (
         <>
             <Head title="Masuk" />
+
+            {status && (
+                <p
+                    role="status"
+                    className="text-sm font-medium text-green-700 dark:text-green-400"
+                >
+                    {status}
+                </p>
+            )}
 
             <Form
                 {...store.form()}
@@ -34,42 +37,7 @@ export default function Login({ status, canResetPassword, classrooms }: Props) {
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-6">
-                            <div
-                                className="grid grid-cols-2 gap-2"
-                                aria-label="Peran akun"
-                            >
-                                {(
-                                    [
-                                        {
-                                            value: 'student',
-                                            label: 'Siswa',
-                                            icon: GraduationCap,
-                                        },
-                                        {
-                                            value: 'admin',
-                                            label: 'Admin (Guru)',
-                                            icon: ShieldCheck,
-                                        },
-                                    ] as const
-                                ).map((option) => (
-                                    <button
-                                        key={option.value}
-                                        type="button"
-                                        aria-pressed={role === option.value}
-                                        onClick={() => setRole(option.value)}
-                                        className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 py-3 text-sm font-semibold ${role === option.value ? 'border-primary bg-primary/10 text-primary' : 'border-input text-muted-foreground'}`}
-                                    >
-                                        <option.icon className="size-4" />
-                                        {option.label}
-                                    </button>
-                                ))}
-                            </div>
-                            <input
-                                type="hidden"
-                                name="login_role"
-                                value={role}
-                            />
+                        <div className="grid gap-5">
                             <div className="grid gap-2">
                                 <Label htmlFor="email">Alamat Email</Label>
                                 <Input
@@ -77,35 +45,26 @@ export default function Login({ status, canResetPassword, classrooms }: Props) {
                                     type="email"
                                     name="email"
                                     required
-                                    autoFocus
-                                    autoComplete="email"
-                                    placeholder="email@example.com"
+                                    autoComplete="username"
+                                    className="h-11 text-base"
+                                    aria-invalid={Boolean(errors.email)}
+                                    aria-describedby={
+                                        errors.email ? 'email-error' : undefined
+                                    }
                                 />
-                                <InputError message={errors.email} />
+                                <InputError
+                                    id="email-error"
+                                    message={errors.email}
+                                />
                             </div>
 
-                            {role === 'student' && (
-                                <div className="grid gap-2">
-                                    <Label htmlFor="classroom_id">Kelas</Label>
-                                    <ClassroomSelect
-                                        classrooms={classrooms}
-                                        allowUnassigned
-                                    />
-                                    <InputError message={errors.classroom_id} />
-                                    <p className="text-xs text-muted-foreground">
-                                        Pilih kelas yang sama dengan kelas saat
-                                        mendaftar.
-                                    </p>
-                                </div>
-                            )}
-
                             <div className="grid gap-2">
-                                <div className="flex items-center">
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                                     <Label htmlFor="password">Kata Sandi</Label>
                                     {canResetPassword && (
                                         <TextLink
                                             href={request()}
-                                            className="ml-auto text-sm"
+                                            className="text-sm"
                                         >
                                             Lupa kata sandi?
                                         </TextLink>
@@ -116,9 +75,18 @@ export default function Login({ status, canResetPassword, classrooms }: Props) {
                                     name="password"
                                     required
                                     autoComplete="current-password"
-                                    placeholder="Kata Sandi"
+                                    className="h-11 text-base"
+                                    aria-invalid={Boolean(errors.password)}
+                                    aria-describedby={
+                                        errors.password
+                                            ? 'password-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError message={errors.password} />
+                                <InputError
+                                    id="password-error"
+                                    message={errors.password}
+                                />
                             </div>
 
                             <div className="flex items-center space-x-3">
@@ -128,7 +96,7 @@ export default function Login({ status, canResetPassword, classrooms }: Props) {
 
                             <Button
                                 type="submit"
-                                className="mt-4 w-full"
+                                className="h-11 w-full"
                                 disabled={processing}
                                 data-test="login-button"
                             >
@@ -146,17 +114,11 @@ export default function Login({ status, canResetPassword, classrooms }: Props) {
                     </>
                 )}
             </Form>
-
-            {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    {status}
-                </div>
-            )}
         </>
     );
 }
 
 Login.layout = {
-    title: 'Masuk ke AS LogiEdu',
-    description: 'Pilih peran untuk melanjutkan pembelajaran logistik',
+    title: 'Masuk ke akun',
+    description: 'Gunakan email dan kata sandi yang terdaftar.',
 };
