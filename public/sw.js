@@ -1,4 +1,4 @@
-const CACHE_NAME = 'as-logiedu-shell-v2';
+const CACHE_NAME = 'as-logiedu-shell-v3';
 const APP_SHELL = [
     '/',
     '/images/logo.png',

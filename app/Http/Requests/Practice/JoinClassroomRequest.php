@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Practice;
 
+use App\Enums\UserRole;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,7 +14,7 @@ class JoinClassroomRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user() !== null && ! $this->user()->isAdmin();
+        return $this->user()?->role === UserRole::Student;
     }
 
     /**

@@ -50,6 +50,11 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => ['role' => UserRole::Admin, 'classroom_id' => null]);
     }
 
+    public function superadmin(): static
+    {
+        return $this->state(['role' => UserRole::Superadmin, 'classroom_id' => null]);
+    }
+
     /**
      * Indicate that the model has two-factor authentication configured.
      */

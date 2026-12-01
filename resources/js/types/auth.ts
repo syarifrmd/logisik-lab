@@ -2,7 +2,7 @@ export type User = {
     id: number;
     name: string;
     email: string;
-    role: 'student' | 'admin';
+    role: 'student' | 'admin' | 'superadmin';
     classroom_id: number | null;
     classroom: {
         id: number;

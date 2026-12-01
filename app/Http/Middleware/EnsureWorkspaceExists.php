@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
 use App\Services\WorkspaceService;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,8 +24,8 @@ class EnsureWorkspaceExists
     {
         $user = $request->user();
 
-        if ($user?->isAdmin()) {
-            return redirect()->route('admin.dashboard');
+        if ($user !== null && $user->role !== UserRole::Student) {
+            return redirect()->route($user->dashboardRoute());
         }
 
         if ($user !== null && $user->workspace === null) {

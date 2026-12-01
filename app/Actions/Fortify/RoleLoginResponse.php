@@ -9,8 +9,15 @@ class RoleLoginResponse implements LoginResponse
 {
     public function toResponse(mixed $request): Response
     {
-        return $request->wantsJson()
-            ? response()->json(['two_factor' => false])
-            : redirect()->intended(route($request->user()->isAdmin() ? 'admin.dashboard' : 'practice.home', absolute: false));
+        if ($request->wantsJson()) {
+            return response()->json(['two_factor' => false]);
+        }
+
+        $user = $request->user();
+        if ($user->isSuperadmin()) {
+            $request->session()->forget('url.intended');
+        }
+
+        return redirect()->intended(route($user->dashboardRoute(), absolute: false));
     }
 }

@@ -13,13 +13,21 @@ use App\Http\Controllers\Practice\ProductController;
 use App\Http\Controllers\Practice\ReportController;
 use App\Http\Controllers\Practice\ShipmentController;
 use App\Http\Controllers\Practice\TaskController;
+use App\Http\Controllers\Superadmin\TeacherController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
 // Legacy dashboard redirects to practice home
-Route::get('/dashboard', fn (Request $request) => redirect($request->user()->isAdmin() ? route('admin.dashboard', absolute: false) : '/praktik'))->middleware('auth')->name('dashboard');
+Route::get('/dashboard', fn (Request $request) => redirect(route($request->user()->dashboardRoute(), absolute: false)))->middleware('auth')->name('dashboard');
+
+Route::middleware(['auth', 'superadmin', 'cache.headers:private;no_store'])->prefix('superadmin/guru')->name('superadmin.teachers.')->group(function (): void {
+    Route::get('/', [TeacherController::class, 'index'])->name('index');
+    Route::post('/', [TeacherController::class, 'store'])->name('store');
+    Route::patch('{teacher}', [TeacherController::class, 'update'])->name('update');
+    Route::patch('{teacher}/akses', [TeacherController::class, 'access'])->name('access');
+});
 
 Route::middleware(['auth', 'teacher'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', [ClassroomController::class, 'index'])->name('dashboard');

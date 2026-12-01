@@ -1,11 +1,14 @@
 import { Link, usePage } from '@inertiajs/react';
 import { dashboard as adminDashboard } from '@/routes/admin';
+import { dashboard } from '@/routes';
+import { index as teachers } from '@/routes/superadmin/teachers';
 import {
     LayoutGrid,
     Package,
     ArrowDownToLine,
     ArrowUpFromLine,
     Truck,
+    UsersRound,
     BookOpen,
     ScanLine,
     FileSpreadsheet,
@@ -68,20 +71,26 @@ const mainNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const isTeacher = usePage().props.auth.user.role === 'admin';
-    const navigation = isTeacher
-        ? [{ title: 'Kelas Saya', href: adminDashboard(), icon: LayoutGrid }]
-        : mainNavItems;
+    const { role } = usePage().props.auth.user;
+    const navigation =
+        role === 'superadmin'
+            ? [{ title: 'Kelola guru', href: teachers(), icon: UsersRound }]
+            : role === 'admin'
+              ? [
+                    {
+                        title: 'Kelas Saya',
+                        href: adminDashboard(),
+                        icon: LayoutGrid,
+                    },
+                ]
+              : mainNavItems;
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link
-                                href={isTeacher ? adminDashboard() : '/praktik'}
-                                prefetch
-                            >
+                            <Link href={dashboard()} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

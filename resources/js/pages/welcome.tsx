@@ -5,10 +5,11 @@ import { dashboard } from '@/routes';
 export default function Welcome() {
     const { auth } = usePage().props;
     const isLoggedIn = !!auth?.user;
-    const continueLabel =
-        auth?.user?.role === 'admin'
-            ? 'Buka Dashboard Guru'
-            : 'Lanjutkan Praktik';
+    const continueLabel = {
+        superadmin: 'Kelola guru',
+        admin: 'Buka Dashboard Guru',
+        student: 'Lanjutkan Praktik',
+    }[auth?.user?.role ?? 'student'];
 
     const features = [
         {

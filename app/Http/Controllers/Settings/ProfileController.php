@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
@@ -50,6 +51,7 @@ class ProfileController extends Controller
     public function destroy(ProfileDeleteRequest $request): RedirectResponse
     {
         $user = $request->user();
+        abort_if($user->isSuperadmin(), 403);
 
         if ($user->isAdmin() && $user->teachingClassrooms()->exists()) {
             return back()->withErrors(['password' => 'Akun guru yang masih mengelola kelas tidak dapat dihapus.']);
@@ -72,7 +74,7 @@ class ProfileController extends Controller
         ProfileDeleteRequest $request,
         ResetStudentProgressService $resetStudentProgressService,
     ): RedirectResponse {
-        abort_if($request->user()->isAdmin(), 403);
+        abort_unless($request->user()->role === UserRole::Student, 403);
 
         $resetStudentProgressService->reset($request->user());
 

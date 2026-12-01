@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureCurrentTeacherSession;
+use App\Http\Middleware\EnsureSuperadmin;
 use App\Http\Middleware\EnsureTeacher;
 use App\Http\Middleware\EnsureWorkspaceExists;
 use App\Http\Middleware\HandleAppearance;
@@ -20,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
+            EnsureCurrentTeacherSession::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
@@ -28,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'workspace' => EnsureWorkspaceExists::class,
             'teacher' => EnsureTeacher::class,
+            'superadmin' => EnsureSuperadmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

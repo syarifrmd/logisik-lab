@@ -19,6 +19,11 @@ type PageProps = {
 
 export default function Profile() {
     const { auth, flash } = usePage<PageProps>().props;
+    const roleLabel = {
+        admin: 'Guru',
+        student: 'Siswa',
+        superadmin: 'Superadmin',
+    }[auth.user.role];
 
     return (
         <>
@@ -29,20 +34,12 @@ export default function Profile() {
             <div className="space-y-6">
                 <Heading
                     variant="small"
-                    title={
-                        auth.user.role === 'admin'
-                            ? 'Profil Guru'
-                            : 'Profil Siswa'
-                    }
+                    title={`Profil ${roleLabel}`}
                     description="Perbarui nama lengkap dan alamat email akun Anda"
                 />
 
                 <div className="rounded-xl border bg-muted/30 p-4 text-sm">
-                    <p className="font-semibold">
-                        {auth.user.role === 'admin'
-                            ? 'Admin (Guru)'
-                            : 'User (Siswa)'}
-                    </p>
+                    <p className="font-semibold">{roleLabel}</p>
                     {auth.user.role === 'student' && (
                         <p className="mt-1 text-muted-foreground">
                             Kelas:{' '}
@@ -114,7 +111,7 @@ export default function Profile() {
                 </Form>
             </div>
 
-            <DeleteUser />
+            {auth.user.role !== 'superadmin' && <DeleteUser />}
             {auth.user.role === 'student' && (
                 <ResetProgress showSuccess={flash?.resetProgress} />
             )}

@@ -36,8 +36,11 @@ class MakeTeacher extends Command
         }
         $password = null;
 
-        DB::transaction(function () use ($email, $name, &$password): void {
-            $teacher = User::firstOrNew(['email' => $email]);
+        $prepared = DB::transaction(function () use ($email, $name, &$password): bool {
+            $teacher = User::lockForUpdate()->firstOrNew(['email' => $email]);
+            if ($teacher->isSuperadmin()) {
+                return false;
+            }
             if (! $teacher->exists) {
                 $password = Str::password(18);
                 $teacher->name = $name;
@@ -51,7 +54,15 @@ class MakeTeacher extends Command
                 $year = now()->month >= 7 ? now()->year : now()->year - 1;
                 $teacher->teachingClassrooms()->create(['name' => 'Kelas Praktik', 'academic_year' => $year.'/'.($year + 1)]);
             }
-        });
+
+            return true;
+        }, 3);
+
+        if (! $prepared) {
+            $this->error('Akun Superadmin tidak dapat diubah menjadi guru.');
+
+            return self::FAILURE;
+        }
 
         $this->info('Akun Admin (Guru) siap: '.$email);
         if ($password !== null) {
