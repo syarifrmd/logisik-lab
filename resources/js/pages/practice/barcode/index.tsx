@@ -1,12 +1,10 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     ScanLine,
     Download,
     Printer,
     Package,
     Camera,
-    CheckCircle2,
-    ArrowRight,
     ChevronDown,
     Plus,
     Barcode,
@@ -43,9 +41,9 @@ export default function BarcodeIndex({ products, selectedProduct, barcodeSvg }: 
         <PracticeLayout title="Barcode">
             <div className="space-y-4">
                 {/* Header */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 border-b pb-4 xl:flex-row xl:items-center xl:justify-between">
                     <div>
-                        <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground sm:text-xl">
+                        <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
                             Barcode Generator & Scanner
                         </h1>
                         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -53,7 +51,7 @@ export default function BarcodeIndex({ products, selectedProduct, barcodeSvg }: 
                         </p>
                     </div>
 
-                    <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:min-w-[28rem] sm:grid-cols-2">
+                    <div className="grid w-full gap-2 sm:grid-cols-2 xl:w-auto">
                         <Link
                             href={practice.products.create.url({ query: { barcode_mode: 'automatic' } })}
                             className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-3 text-center text-xs font-semibold leading-snug text-primary-foreground shadow-sm hover:bg-primary/90 sm:px-4"
@@ -78,7 +76,7 @@ export default function BarcodeIndex({ products, selectedProduct, barcodeSvg }: 
                     </label>
 
                     <div className="flex gap-2">
-                        <div className="relative flex-1">
+                        <div className="relative min-w-0 flex-1">
                             <select
                                 value={selectedProduct?.id ?? ''}
                                 onChange={(e) => handleProductChange(e.target.value)}

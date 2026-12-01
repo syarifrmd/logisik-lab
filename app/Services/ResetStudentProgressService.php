@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\UserRole;
 use App\Models\Product;
 use App\Models\ShipmentDocument;
 use App\Models\User;
@@ -14,15 +15,22 @@ class ResetStudentProgressService
     /**
      * Reset all practice data for a student while preserving their account.
      */
-    public function reset(User $student): void
+    public function reset(User $student, ?User $teacher = null): void
     {
-        $workspace = $student->workspace()->first();
+        $files = DB::transaction(function () use ($student, $teacher): array {
+            $student = User::where('role', UserRole::Student)
+                ->when($teacher !== null, fn ($query) => $query->whereHas('classroom', fn ($classroom) => $classroom->where('teacher_id', $teacher?->id)))
+                ->lockForUpdate()->findOrFail($student->id);
 
-        if ($workspace === null) {
-            return;
-        }
+            $student->taskSubmissions()
+                ->when($teacher !== null, fn ($query) => $query->whereHas('classroomTask', fn ($task) => $task->where('classroom_id', $student->classroom_id)))
+                ->delete();
 
-        $files = DB::transaction(function () use ($workspace): array {
+            $workspace = $student->workspace()->lockForUpdate()->first();
+            if ($workspace === null) {
+                return [];
+            }
+
             $files = Product::query()
                 ->where('workspace_id', $workspace->id)
                 ->whereNotNull('photo_path')
@@ -41,7 +49,7 @@ class ResetStudentProgressService
             $workspace->delete();
 
             return $files;
-        });
+        }, 3);
 
         $disk = Storage::disk('private');
 

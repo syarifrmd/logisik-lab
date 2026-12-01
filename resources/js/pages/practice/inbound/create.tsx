@@ -191,8 +191,8 @@ export default function InboundCreate({ products, receivedItem }: Props) {
                         <Field label="Kondisi Barang *" error={errors.stock_condition}>
                             <div className="flex gap-2">
                                 {([
-                                    { value: 'good', label: '✅ Baik' },
-                                    { value: 'damaged', label: '⚠️ Rusak' },
+                                    { value: 'good', label: 'Baik' },
+                                    { value: 'damaged', label: 'Rusak' },
                                 ] as const).map((opt) => (
                                     <button
                                         key={opt.value}
@@ -216,7 +216,7 @@ export default function InboundCreate({ products, receivedItem }: Props) {
                     <section className="space-y-3 rounded-xl border bg-card p-4">
                         <h2 className="text-base font-semibold">Jumlah dan harga</h2>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
                             <Field label={`Jumlah (${selectedProduct?.base_unit ?? 'unit'}) *`} htmlFor="inbound-quantity" error={errors.quantity}>
                                 <input
                                     id="inbound-quantity"

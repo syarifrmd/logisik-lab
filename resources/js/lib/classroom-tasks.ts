@@ -2,13 +2,41 @@ import { formatDate } from '@/lib/format';
 import practice from '@/routes/practice';
 
 export const taskModules = {
-    products: { label: 'Data barang', route: practice.products.index },
-    inbound: { label: 'Barang masuk', route: practice.inbound.index },
-    outbound: { label: 'Barang keluar', route: practice.outbound.index },
-    shipments: { label: 'Pengiriman', route: practice.shipments.index },
-    barcode: { label: 'Barcode', route: practice.barcode.index },
-    catalog: { label: 'Katalog', route: practice.catalog.index },
-    reports: { label: 'Laporan', route: practice.reports.index },
+    products: {
+        label: 'Data barang',
+        route: practice.products.index,
+        activity: 'barang baru aktif',
+    },
+    inbound: {
+        label: 'Barang masuk',
+        route: practice.inbound.index,
+        activity: 'transaksi barang masuk',
+    },
+    outbound: {
+        label: 'Barang keluar',
+        route: practice.outbound.index,
+        activity: 'transaksi barang keluar',
+    },
+    shipments: {
+        label: 'Pengiriman',
+        route: practice.shipments.index,
+        activity: 'jadwal pengiriman aktif',
+    },
+    barcode: {
+        label: 'Barcode',
+        route: practice.barcode.index,
+        activity: null,
+    },
+    catalog: {
+        label: 'Katalog',
+        route: practice.catalog.index,
+        activity: null,
+    },
+    reports: {
+        label: 'Laporan',
+        route: practice.reports.index,
+        activity: null,
+    },
 };
 
 export type ClassroomTask = {
@@ -18,6 +46,7 @@ export type ClassroomTask = {
     module: keyof typeof taskModules;
     due_date: string | null;
     published_at: string | null;
+    required_activity_count: number | null;
 };
 
 export type TaskSubmission = {
@@ -29,13 +58,32 @@ export type TaskSubmission = {
     submitted_at: string;
 };
 
-export function taskStatus(submission?: TaskSubmission): string {
+export type TaskWithProgress = ClassroomTask & {
+    activity_count: number;
+    submissions: TaskSubmission[];
+};
+
+export function taskStatus(
+    submission?: Pick<TaskSubmission, 'status'>,
+    automatic = false,
+): string {
     if (!submission) return 'Belum dikumpulkan';
     return {
         submitted: 'Menunggu tinjauan',
         revision: 'Perlu revisi',
-        approved: 'Disetujui',
+        approved: automatic ? 'Disetujui otomatis' : 'Disetujui',
     }[submission.status];
+}
+
+export function taskActivityProgress(
+    task: Pick<
+        TaskWithProgress,
+        'activity_count' | 'required_activity_count' | 'module'
+    >,
+): string | null {
+    if (task.required_activity_count === null) return null;
+
+    return `${task.activity_count} / ${task.required_activity_count} ${taskModules[task.module].activity}`;
 }
 
 export function taskDeadline(date: string | null): string {

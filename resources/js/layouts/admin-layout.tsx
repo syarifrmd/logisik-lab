@@ -1,9 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import {
-    LayoutDashboard,
-    LogOut,
-    UserRound,
-} from 'lucide-react';
+import { LayoutDashboard, LogOut, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { dashboard } from '@/routes/admin';
 import { edit } from '@/routes/profile';
@@ -20,14 +16,18 @@ export default function AdminLayout({
     return (
         <>
             <Head title={`${title} · AS LogiEdu`} />
-            <div className="min-h-svh bg-muted/30">
-                <header className="sticky top-0 z-30 border-b border-border/70 bg-background/95 backdrop-blur">
+            <div className="min-h-svh bg-background">
+                <header className="sticky top-0 z-30 border-b bg-card">
                     <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
                         <Link
                             href={dashboard()}
                             className="flex min-w-0 items-center gap-2.5"
                         >
-                            <img src="/images/logo.png" alt="" className="size-10 shrink-0 rounded-xl object-cover" />
+                            <img
+                                src="/images/logo.png"
+                                alt=""
+                                className="size-10 shrink-0 rounded-xl object-cover"
+                            />
                             <span>
                                 <span className="block text-sm font-bold tracking-tight text-primary">
                                     AS LogiEdu

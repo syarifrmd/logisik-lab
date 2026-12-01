@@ -26,9 +26,9 @@ type FormData = {
 };
 
 const reasonOptions = [
-    { value: 'sale' as const, label: '🛒 Penjualan' },
-    { value: 'usage' as const, label: '🔧 Pemakaian' },
-    { value: 'return' as const, label: '↩️ Retur' },
+    { value: 'sale' as const, label: 'Penjualan' },
+    { value: 'usage' as const, label: 'Pemakaian' },
+    { value: 'return' as const, label: 'Retur' },
 ];
 
 export default function OutboundCreate({ products }: Props) {
@@ -60,10 +60,10 @@ export default function OutboundCreate({ products }: Props) {
     // PRD D-07: Damaged only for return
     const conditionOptions = data.reason === 'return'
         ? [
-            { value: 'good' as const, label: '✅ Baik' },
-            { value: 'damaged' as const, label: '⚠️ Rusak' },
+            { value: 'good' as const, label: 'Baik' },
+            { value: 'damaged' as const, label: 'Rusak' },
           ]
-        : [{ value: 'good' as const, label: '✅ Baik' }];
+        : [{ value: 'good' as const, label: 'Baik' }];
 
     // Reset condition if reason changes away from return
     useEffect(() => {
@@ -96,7 +96,7 @@ export default function OutboundCreate({ products }: Props) {
 
     return (
         <PracticeLayout title="Catat Barang Keluar">
-            <div className="space-y-4">
+            <div className="mx-auto max-w-3xl space-y-4">
                 <div className="flex items-center gap-2">
                     <Link href={practice.outbound.index.url()} className="rounded-lg p-1.5 hover:bg-muted">
                         <ChevronLeft className="h-5 w-5" />
@@ -106,8 +106,8 @@ export default function OutboundCreate({ products }: Props) {
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Pilih Barang */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Pilih Barang</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Pilih Barang</h2>
 
                         <Field label="Barang *" error={errors.product_id}>
                             <div className="flex gap-2">
@@ -149,8 +149,8 @@ export default function OutboundCreate({ products }: Props) {
                     </section>
 
                     {/* Detail */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Detail Pengeluaran</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Detail Pengeluaran</h2>
 
                         <Field label="Tanggal Keluar *" error={errors.transaction_date}>
                             <input
@@ -180,10 +180,11 @@ export default function OutboundCreate({ products }: Props) {
                                     <button
                                         key={opt.value}
                                         type="button"
+                                        aria-pressed={data.reason === opt.value}
                                         onClick={() => setData('reason', opt.value)}
-                                        className={`flex-1 rounded-xl border py-2 text-xs font-medium transition-colors ${
+                                        className={`min-h-11 flex-1 rounded-lg border px-1 py-2 text-xs font-medium transition-colors ${
                                             data.reason === opt.value
-                                                ? 'border-amber-500 bg-amber-50 text-amber-700'
+                                                ? 'border-primary bg-primary/10 text-primary'
                                                 : 'border-border text-muted-foreground'
                                         }`}
                                     >
@@ -210,6 +211,7 @@ export default function OutboundCreate({ products }: Props) {
                                     <button
                                         key={opt.value}
                                         type="button"
+                                        aria-pressed={data.stock_condition === opt.value}
                                         onClick={() => setData('stock_condition', opt.value)}
                                         className={`flex-1 rounded-xl border py-2.5 text-sm font-medium transition-colors ${
                                             data.stock_condition === opt.value
@@ -227,9 +229,9 @@ export default function OutboundCreate({ products }: Props) {
                         </Field>
                     </section>
 
-                    {/* Jumlah & Harga */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Jumlah & Harga</h2>
+                    {/* Jumlah dan harga */}
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Jumlah dan harga</h2>
 
                         {selectedProduct && (
                             <p className="text-xs text-muted-foreground">
@@ -242,7 +244,7 @@ export default function OutboundCreate({ products }: Props) {
                             </p>
                         )}
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
                             <Field label={`Jumlah (${selectedProduct?.base_unit ?? 'unit'}) *`} error={errors.quantity}>
                                 <input
                                     type="number"
@@ -271,9 +273,9 @@ export default function OutboundCreate({ products }: Props) {
                         </div>
 
                         {totalAmount > 0 && (
-                            <div className="flex items-center justify-between rounded-xl bg-amber-50 px-4 py-3">
-                                <span className="text-sm text-amber-700">Total</span>
-                                <span className="text-base font-bold text-amber-700">{formatRp(totalAmount)}</span>
+                            <div className="flex items-center justify-between gap-2 rounded-lg bg-muted px-4 py-3">
+                                <span className="text-sm text-foreground">Total</span>
+                                <span className="text-base font-bold text-foreground">{formatRp(totalAmount)}</span>
                             </div>
                         )}
 
@@ -298,7 +300,7 @@ export default function OutboundCreate({ products }: Props) {
                     <button
                         type="submit"
                         disabled={processing || hasNoAvailableStock || !selectedProduct}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 py-3.5 text-base font-semibold text-white shadow-md disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-base font-semibold text-primary-foreground disabled:opacity-60"
                     >
                         {processing && <Loader2 className="h-4 w-4 animate-spin" />}
                         Simpan Barang Keluar

@@ -1,5 +1,5 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { ChevronLeft, Loader2 } from 'lucide-react';
+import { Camera, ChevronLeft, Loader2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { RupiahInput } from '@/components/practice/rupiah-input';
 import PracticeLayout from '@/layouts/practice/practice-layout';
@@ -79,7 +79,7 @@ export default function ProductEdit({ product, categories }: Props) {
 
     return (
         <PracticeLayout title={`Edit: ${product.name}`}>
-            <div className="space-y-4">
+            <div className="mx-auto max-w-3xl space-y-4">
                 <div className="flex items-center gap-2">
                     <Link href={practice.products.show.url({ product: product.id })} className="rounded-lg p-1.5 hover:bg-muted">
                         <ChevronLeft className="h-5 w-5" />
@@ -90,8 +90,8 @@ export default function ProductEdit({ product, categories }: Props) {
 
                 <form onSubmit={handleSubmit} className="space-y-4" encType="multipart/form-data">
                     {/* Info Dasar */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Info Dasar</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Info Dasar</h2>
 
                         <Field label="Nama Barang *" error={errors.name}>
                             <input
@@ -149,9 +149,9 @@ export default function ProductEdit({ product, categories }: Props) {
                     </section>
 
                     {/* Stok */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Stok</h2>
-                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Stok</h2>
+                        <p className="border-l-2 border-primary/40 bg-muted px-3 py-2 text-sm text-muted-foreground">
                             Perubahan stok manual sebaiknya dilakukan setelah memastikan jumlah fisik barang.
                         </p>
                         <div className="grid grid-cols-2 gap-3">
@@ -165,10 +165,10 @@ export default function ProductEdit({ product, categories }: Props) {
                     </section>
 
                     {/* Harga */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Harga</h2>
-                        <p className="text-xs text-muted-foreground bg-amber-50 rounded-lg px-3 py-2 text-amber-700">
-                            ⚠️ Perubahan harga tidak mempengaruhi transaksi yang sudah ada.
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Harga</h2>
+                        <p className="border-l-2 border-primary/40 bg-muted px-3 py-2 text-sm text-muted-foreground">
+                            Harga baru berlaku untuk transaksi berikutnya.
                         </p>
 
                         <Field label="Harga Pokok (HPP) *" error={errors.cost_price}>
@@ -193,19 +193,26 @@ export default function ProductEdit({ product, categories }: Props) {
                     </section>
 
                     {/* Foto */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Ganti Foto (Opsional)</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Ganti Foto (Opsional)</h2>
                         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoChange} />
                         {photoPreview ? (
                             <div className="relative">
                                 <img src={photoPreview} alt="Preview" className="h-40 w-full rounded-xl object-cover" />
-                                <button type="button" onClick={() => { setPhotoPreview(null); setData('photo', null); if (fileRef.current) fileRef.current.value = ''; }}
-                                    className="absolute right-2 top-2 rounded-full bg-black/50 p-1 text-white">✕</button>
+                                <button
+                                    type="button"
+                                    onClick={() => { setPhotoPreview(null); setData('photo', null); if (fileRef.current) fileRef.current.value = ''; }}
+                                    aria-label="Hapus foto"
+                                    className="absolute top-2 right-2 grid size-11 place-items-center rounded-lg bg-black/70 text-white"
+                                >
+                                    <X aria-hidden="true" className="size-5" />
+                                </button>
                             </div>
                         ) : (
                             <button type="button" onClick={() => fileRef.current?.click()}
-                                className="flex h-24 w-full items-center justify-center rounded-xl border-2 border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors">
-                                📷 Pilih atau Ambil Foto Baru
+                                className="flex h-24 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors">
+                                <Camera aria-hidden="true" className="size-4 shrink-0" />
+                                Pilih foto baru
                             </button>
                         )}
                         {errors.photo && <p className="text-xs text-destructive">{errors.photo}</p>}
@@ -214,7 +221,7 @@ export default function ProductEdit({ product, categories }: Props) {
                     <button
                         type="submit"
                         disabled={processing}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3.5 text-base font-semibold text-primary-foreground shadow-md disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-base font-semibold text-primary-foreground disabled:opacity-60"
                     >
                         {processing && <Loader2 className="h-4 w-4 animate-spin" />}
                         Simpan Perubahan

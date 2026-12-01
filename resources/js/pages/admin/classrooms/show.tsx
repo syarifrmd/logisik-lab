@@ -55,17 +55,14 @@ export default function ClassroomShow({ classroom, students, filters }: Props) {
                     <ArrowLeft className="size-4" />
                     Kembali ke kelas saya
                 </Link>
-                <section className="rounded-2xl border bg-card p-5 sm:p-6">
+                <section className="border-b pb-5">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="min-w-0">
-                            <p className="text-xs font-semibold tracking-wide text-primary uppercase">
-                                Tahun ajaran {classroom.academic_year}
-                            </p>
-                            <h1 className="mt-2 text-2xl font-bold break-words">
+                            <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
                                 {classroom.name}
                             </h1>
                             <p className="mt-2 text-sm text-muted-foreground">
-                                Kode kelas{' '}
+                                Tahun ajaran {classroom.academic_year} / Kode{' '}
                                 <span className="font-mono font-semibold text-foreground">
                                     {classroom.code}
                                 </span>
@@ -88,9 +85,9 @@ export default function ClassroomShow({ classroom, students, filters }: Props) {
                             </button>
                         </div>
                     </div>
-                    <div className="mt-5 rounded-xl bg-primary/5 p-3 text-xs leading-relaxed text-muted-foreground">
+                    <div className="mt-4 text-sm leading-relaxed text-muted-foreground">
                         {classroom.is_active
-                            ? 'Pendaftaran dibuka. Minta siswa memilih nama kelas dan tahun ajaran ini saat mendaftar atau masuk.'
+                            ? 'Pendaftaran dibuka. Siswa dapat memilih kelas ini saat mendaftar.'
                             : 'Pendaftaran ditutup. Siswa yang sudah terdaftar tetap dapat masuk dan melanjutkan praktik.'}
                     </div>
                 </section>

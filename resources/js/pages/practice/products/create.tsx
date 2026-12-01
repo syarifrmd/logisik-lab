@@ -1,5 +1,5 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { Camera, ChevronLeft, Loader2 } from 'lucide-react';
+import { Camera, ChevronLeft, Loader2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { RupiahInput } from '@/components/practice/rupiah-input';
 import PracticeLayout from '@/layouts/practice/practice-layout';
@@ -89,7 +89,7 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
 
     return (
         <PracticeLayout title="Tambah Barang">
-            <div className="space-y-4">
+            <div className="mx-auto max-w-3xl space-y-4">
                 {/* Back + Title */}
                 <div className="flex items-center gap-2">
                     <Link href={practice.products.index.url()} className="rounded-lg p-1.5 hover:bg-muted">
@@ -100,8 +100,8 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
 
                 <form onSubmit={handleSubmit} className="space-y-4" encType="multipart/form-data">
                     {/* Card: Info Dasar */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Info Dasar</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Info Dasar</h2>
 
                         <Field label="Barcode Produk *" error={errors.code}>
                             <div className="grid grid-cols-2 gap-2">
@@ -213,8 +213,8 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
                     </section>
 
                     {/* Card: Harga */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Harga</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Harga</h2>
 
                         <Field label="Harga Pokok (HPP) *" error={errors.cost_price}>
                             <RupiahInput
@@ -238,8 +238,8 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
                     </section>
 
                     {/* Card: Stok Awal */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Stok Awal</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Stok Awal</h2>
                         <p className="text-xs text-muted-foreground">Stok awal dianggap kondisi baik. Setelah disimpan, perubahan stok hanya melalui transaksi.</p>
 
                         <Field label="Jumlah Stok Awal *" error={errors.stock_good}>
@@ -270,8 +270,8 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
                     </section>
 
                     {/* Card: Foto */}
-                    <section className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Foto (Opsional)</h2>
+                    <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
+                        <h2 className="text-base font-semibold">Foto (Opsional)</h2>
                         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoChange} />
                         {photoPreview ? (
                             <div className="relative">
@@ -279,18 +279,20 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
                                 <button
                                     type="button"
                                     onClick={() => { setPhotoPreview(null); setData('photo', null); if (fileRef.current) fileRef.current.value = ''; }}
-                                    className="absolute right-2 top-2 rounded-full bg-black/50 p-1 text-white"
+                                    aria-label="Hapus foto"
+                                    className="absolute top-2 right-2 grid size-11 place-items-center rounded-lg bg-black/70 text-white"
                                 >
-                                    ✕
+                                    <X aria-hidden="true" className="size-5" />
                                 </button>
                             </div>
                         ) : (
                             <button
                                 type="button"
                                 onClick={() => fileRef.current?.click()}
-                                className="flex h-28 w-full items-center justify-center rounded-xl border-2 border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+                                className="flex h-28 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors"
                             >
-                                📷 Pilih atau Ambil Foto
+                                <Camera aria-hidden="true" className="size-4 shrink-0" />
+                                Pilih atau ambil foto
                             </button>
                         )}
                         {errors.photo && <p className="text-xs text-destructive">{errors.photo}</p>}
@@ -300,7 +302,7 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
                     <button
                         type="submit"
                         disabled={processing}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3.5 text-base font-semibold text-primary-foreground shadow-md transition-opacity disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-base font-semibold text-primary-foreground transition-opacity disabled:opacity-60"
                     >
                         {processing && <Loader2 className="h-4 w-4 animate-spin" />}
                         Simpan Barang

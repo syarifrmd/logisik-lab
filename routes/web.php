@@ -35,7 +35,8 @@ Route::middleware(['auth', 'teacher'])->prefix('admin')->name('admin.')->group(f
     Route::get('kelas/{classroom}', [ClassroomController::class, 'show'])->name('classrooms.show');
     Route::patch('kelas/{classroom}', [ClassroomController::class, 'update'])->name('classrooms.update');
     Route::post('kelas/{classroom}/siswa', [StudentController::class, 'store'])->name('classrooms.students.store');
-    Route::get('siswa/{student}', [StudentController::class, 'show'])->name('students.show');
+    Route::get('siswa/{student}', [StudentController::class, 'show'])->middleware('cache.headers:private;no_store')->name('students.show');
+    Route::delete('siswa/{student}/reset-progres', [StudentController::class, 'resetProgress'])->name('students.reset-progress');
 
     Route::prefix('kelas/{classroom}/tugas')->name('classrooms.tasks.')->scopeBindings()->middleware('cache.headers:private;no_store')->group(function (): void {
         Route::get('/', [ClassroomTaskController::class, 'index'])->name('index');

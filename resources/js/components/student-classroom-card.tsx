@@ -13,17 +13,20 @@ export default function StudentClassroomCard({
     const { auth } = usePage().props;
     const classroom = auth.user.classroom;
     return (
-        <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+        <section className="rounded-lg border bg-card p-4">
             <div className="flex items-start gap-3">
-                <GraduationCap className="mt-0.5 size-5 shrink-0 text-primary" />
+                <GraduationCap
+                    aria-hidden="true"
+                    className="mt-0.5 size-5 shrink-0 text-primary"
+                />
                 <div className="min-w-0 flex-1">
-                    <h2 className="text-sm font-bold">
-                        {classroom ? classroom.name : 'Bergabung dengan Kelas'}
+                    <h2 className="text-sm font-semibold wrap-anywhere">
+                        {classroom ? classroom.name : 'Gabung kelas'}
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-1 text-xs leading-relaxed wrap-anywhere text-muted-foreground">
                         {classroom
-                            ? `${classroom.academic_year} · ${classroom.code}. Guru kelas dapat memantau hasil praktikmu.`
-                            : 'Pilih kelas dari guru agar hasil praktik dan progresmu dapat dipantau.'}
+                            ? `Tahun ajaran ${classroom.academic_year} / Kode ${classroom.code}`
+                            : 'Pilih kelas agar guru dapat melihat hasil praktikmu.'}
                     </p>
                 </div>
             </div>

@@ -1,4 +1,3 @@
-import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 type BeforeInstallPromptEvent = Event & {
@@ -6,21 +5,14 @@ type BeforeInstallPromptEvent = Event & {
     userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 };
 
-export default function PwaInstallPrompt({
-    initialPageName,
-}: {
-    initialPageName: string;
-}) {
-    const [pageName, setPageName] = useState(initialPageName);
+export default function PwaInstallPrompt() {
     const [installEvent, setInstallEvent] =
         useState<BeforeInstallPromptEvent | null>(null);
-    const [visible, setVisible] = useState(false);
 
     useEffect(() => {
         const handleBeforeInstallPrompt = (event: Event) => {
             event.preventDefault();
             setInstallEvent(event as BeforeInstallPromptEvent);
-            setVisible(true);
         };
 
         window.addEventListener(
@@ -35,15 +27,7 @@ export default function PwaInstallPrompt({
             );
     }, []);
 
-    useEffect(
-        () =>
-            router.on('navigate', ({ detail }) =>
-                setPageName(detail.page.component),
-            ),
-        [],
-    );
-
-    if (!visible || !installEvent || pageName === 'auth/login') {
+    if (!installEvent) {
         return null;
     }
 
@@ -51,33 +35,21 @@ export default function PwaInstallPrompt({
         await installEvent?.prompt();
         await installEvent?.userChoice;
         setInstallEvent(null);
-        setVisible(false);
     }
 
     return (
-        <div className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-primary/20 bg-card p-3 text-card-foreground shadow-lg lg:bottom-4 print:hidden">
-            <img
-                src="/images/logo.png"
-                alt=""
-                className="size-10 shrink-0 rounded-xl object-cover"
-            />
-            <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Pasang AS LogiEdu</p>
-                <p className="text-xs text-muted-foreground">
-                    Buka lebih cepat seperti aplikasi biasa.
-                </p>
-            </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 print:hidden">
             <button
                 type="button"
                 onClick={install}
-                className="rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
+                className="min-h-11 rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-muted"
             >
-                Pasang
+                Pasang aplikasi
             </button>
             <button
                 type="button"
-                onClick={() => setVisible(false)}
-                className="rounded-lg px-2 py-2 text-xs text-muted-foreground"
+                onClick={() => setInstallEvent(null)}
+                className="min-h-11 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
             >
                 Nanti
             </button>

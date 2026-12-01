@@ -8,20 +8,27 @@ import { Label } from '@/components/ui/label';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import {
     isLate,
+    taskActivityProgress,
     taskDeadline,
     taskModules,
     taskStatus,
 } from '@/lib/classroom-tasks';
-import type { ClassroomTask, TaskSubmission } from '@/lib/classroom-tasks';
+import type { TaskWithProgress } from '@/lib/classroom-tasks';
 import { home } from '@/routes/practice';
-import { submit } from '@/routes/practice/tasks';
+import { index, submit } from '@/routes/practice/tasks';
 import type { Classroom, PageData } from '@/types/classroom';
 
-type StudentTask = ClassroomTask & { submissions: TaskSubmission[] };
-
-function TaskItem({ task }: { task: StudentTask }) {
+function TaskItem({
+    task,
+    focused,
+}: {
+    task: TaskWithProgress;
+    focused: boolean;
+}) {
     const submission = task.submissions[0];
     const canSubmit = !submission || submission.status === 'revision';
+    const target = task.required_activity_count;
+    const ready = target === null || task.activity_count >= target;
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [submitError, setSubmitError] = useState<string>();
     const form = useForm({ note: submission?.note ?? '', attempt: 0 });
@@ -29,7 +36,7 @@ function TaskItem({ task }: { task: StudentTask }) {
 
     return (
         <li>
-            <details className="group">
+            <details className="group" open={focused || undefined}>
                 <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:grid-cols-[minmax(0,1fr)_11rem_auto] [&::-webkit-details-marker]:hidden">
                     <div className="min-w-0">
                         <p className="font-semibold wrap-anywhere">
@@ -40,7 +47,7 @@ function TaskItem({ task }: { task: StudentTask }) {
                         </p>
                     </div>
                     <p className="col-start-1 row-start-2 text-sm text-primary sm:col-start-2 sm:row-start-1">
-                        {taskStatus(submission)}
+                        {taskStatus(submission, target !== null)}
                         {submission &&
                             isLate(task.due_date, submission.submitted_at) &&
                             ' / Terlambat'}
@@ -55,6 +62,20 @@ function TaskItem({ task }: { task: StudentTask }) {
                     <p className="text-sm wrap-anywhere whitespace-pre-wrap">
                         {task.instructions}
                     </p>
+                    {target !== null && (
+                        <div className="rounded-md border bg-muted/40 p-3 text-sm">
+                            <p className="font-medium">
+                                {taskActivityProgress(task)}
+                            </p>
+                            {canSubmit && (
+                                <p className="text-muted-foreground">
+                                    {ready
+                                        ? 'Target tercapai. Tugas siap dikumpulkan.'
+                                        : 'Selesaikan target di modul praktik untuk membuka pengumpulan.'}
+                                </p>
+                            )}
+                        </div>
+                    )}
                     <div className="flex flex-wrap gap-2">
                         <Button asChild className="min-h-11" variant="outline">
                             <Link href={module.route()}>
@@ -65,6 +86,7 @@ function TaskItem({ task }: { task: StudentTask }) {
                             <Button
                                 className="min-h-11"
                                 type="button"
+                                disabled={!ready}
                                 onClick={() => {
                                     setSubmitError(undefined);
                                     form.setData(
@@ -80,7 +102,7 @@ function TaskItem({ task }: { task: StudentTask }) {
                             </Button>
                         )}
                     </div>
-                    {submission && (
+                    {submission && (submission.note || submission.feedback) && (
                         <div className="space-y-2 rounded-md bg-muted/50 p-3 text-sm">
                             <p className="font-semibold">
                                 Hasil pengumpulan {submission.attempt}
@@ -103,7 +125,11 @@ function TaskItem({ task }: { task: StudentTask }) {
                 open={confirmOpen && canSubmit}
                 onClose={() => setConfirmOpen(false)}
                 title={submission ? 'Kirim revisi?' : 'Kumpulkan tugas?'}
-                description={task.title}
+                description={
+                    target === null
+                        ? task.title
+                        : 'Aplikasi akan memeriksa target praktik dan menyetujui tugas jika target terpenuhi.'
+                }
                 confirmLabel={submission ? 'Kirim revisi' : 'Kumpulkan tugas'}
                 processing={form.processing}
                 error={submitError}
@@ -122,11 +148,11 @@ function TaskItem({ task }: { task: StudentTask }) {
             >
                 <div className="grid gap-2">
                     <Label htmlFor={`submission-note-${task.id}`}>
-                        Catatan hasil praktik
+                        Catatan hasil praktik {target !== null && '(opsional)'}
                     </Label>
                     <textarea
                         id={`submission-note-${task.id}`}
-                        required
+                        required={target === null}
                         maxLength={2000}
                         rows={4}
                         className="w-full rounded-md border border-input bg-background p-3 text-base sm:text-sm"
@@ -144,9 +170,13 @@ function TaskItem({ task }: { task: StudentTask }) {
 export default function StudentTasks({
     classroom,
     tasks,
+    module,
+    focus,
 }: {
     classroom: Pick<Classroom, 'id' | 'name'> | null;
-    tasks: PageData<StudentTask>;
+    tasks: PageData<TaskWithProgress>;
+    module: TaskWithProgress['module'] | null;
+    focus: number;
 }) {
     return (
         <PracticeLayout title="Tugas saya">
@@ -159,6 +189,17 @@ export default function StudentTasks({
                         <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
                             {classroom.name}
                         </p>
+                    )}
+                    {module && (
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                            <span>Modul {taskModules[module].label}</span>
+                            <Link
+                                href={index()}
+                                className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+                            >
+                                Lihat semua tugas
+                            </Link>
+                        </div>
                     )}
                 </header>
                 {tasks.data.length === 0 ? (
@@ -179,7 +220,11 @@ export default function StudentTasks({
                 ) : (
                     <ul className="divide-y rounded-lg border bg-card">
                         {tasks.data.map((task) => (
-                            <TaskItem key={task.id} task={task} />
+                            <TaskItem
+                                key={task.id}
+                                task={task}
+                                focused={focus === task.id}
+                            />
                         ))}
                     </ul>
                 )}

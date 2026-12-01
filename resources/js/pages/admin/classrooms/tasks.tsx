@@ -61,8 +61,8 @@ export default function ClassroomTasks({
                             <DialogHeader>
                                 <DialogTitle>Buat tugas</DialogTitle>
                                 <DialogDescription>
-                                    Simpan sebagai draf, lalu terbitkan saat
-                                    tugas siap dibuka siswa.
+                                    Terbitkan saat siap dibuka siswa, atau
+                                    simpan sebagai draf.
                                 </DialogDescription>
                             </DialogHeader>
                             <ClassroomTaskForm

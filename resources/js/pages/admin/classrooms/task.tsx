@@ -163,7 +163,11 @@ export default function ClassroomTaskPage({
                                                         {student.name}
                                                     </h3>
                                                     <p className="text-sm text-muted-foreground">
-                                                        {taskStatus(submission)}
+                                                        {taskStatus(
+                                                            submission,
+                                                            task.required_activity_count !==
+                                                                null,
+                                                        )}
                                                         {submission &&
                                                             isLate(
                                                                 task.due_date,

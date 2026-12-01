@@ -35,10 +35,14 @@ class ClassroomTaskController extends Controller
 
     public function store(SaveClassroomTaskRequest $request, Classroom $classroom): RedirectResponse
     {
-        $classroom->tasks()->create($request->validated());
+        $publish = $request->boolean('publish');
+        $classroom->tasks()->create([
+            ...$request->safe()->except('publish'),
+            'published_at' => $publish ? now() : null,
+        ]);
 
         return to_route('admin.classrooms.tasks.index', $classroom)
-            ->with('toast', ['type' => 'success', 'message' => 'Draf tugas tersimpan.']);
+            ->with('toast', ['type' => 'success', 'message' => $publish ? 'Tugas tersedia untuk siswa.' : 'Draf tugas tersimpan.']);
     }
 
     public function show(Request $request, Classroom $classroom, ClassroomTask $task): Response
@@ -57,7 +61,7 @@ class ClassroomTaskController extends Controller
 
     public function update(SaveClassroomTaskRequest $request, Classroom $classroom, ClassroomTask $task): RedirectResponse
     {
-        $data = $request->validated();
+        $data = $request->safe()->except('publish');
 
         DB::transaction(function () use ($classroom, $task, $data): void {
             $task = $classroom->tasks()->lockForUpdate()->findOrFail($task->id);

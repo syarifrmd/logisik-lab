@@ -78,11 +78,11 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
         <PracticeLayout title="Data Barang">
             <div className="space-y-4">
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <h1 className="text-lg font-bold text-foreground">Data Barang</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl text-foreground">Data Barang</h1>
                     <Link
                         href={practice.products.create.url()}
-                        className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm active:scale-95 transition-transform"
+                        className="flex items-center gap-1.5 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                     >
                         <Plus className="h-4 w-4" />
                         Tambah
@@ -157,7 +157,7 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
                                 !product.stock_transactions_exists;
 
                             return (
-                            <div key={product.id ?? product.code} className="group relative overflow-hidden rounded-2xl bg-card shadow-sm">
+                            <div key={product.id ?? product.code} className="group relative overflow-hidden rounded-lg border bg-card">
                                 <Link
                                     href={product.id ? `/praktik/barang/${product.id}` : '#'}
                                     className="flex items-center gap-3 p-4"

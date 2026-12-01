@@ -1,14 +1,10 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
-    BookOpen,
     Search,
     Package,
-    Tag,
-    Boxes,
     Info,
     X,
     Barcode,
-    Layers,
     CheckCircle2,
     XCircle,
     ChevronLeft,
@@ -88,27 +84,21 @@ export default function CatalogIndex({ products, categories, filters }: Props) {
         <PracticeLayout title="Katalog Barang">
             <div className="space-y-4">
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
                     <div>
-                        <h1 className="text-xl font-bold tracking-tight text-foreground">
+                        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                             Katalog Barang
                         </h1>
-                        <p className="text-xs text-muted-foreground">
-                            Katalog produk aktif ruang praktik
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {products.total} barang aktif
                         </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                            <BookOpen className="h-3.5 w-3.5" />
-                            <span>{products.total} Produk</span>
-                        </div>
-                        {selectedIds.length > 0 && (
-                            <button type="button" onClick={openBrochure} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm">
-                                <Palette className="h-3.5 w-3.5" />
-                                Brosur ({selectedIds.length})
-                            </button>
-                        )}
-                    </div>
+                    {selectedIds.length > 0 && (
+                        <button type="button" onClick={openBrochure} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                            <Palette aria-hidden="true" className="size-4" />
+                            Brosur ({selectedIds.length})
+                        </button>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-2 rounded-2xl border border-primary/20 bg-primary/5 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
@@ -193,13 +183,13 @@ export default function CatalogIndex({ products, categories, filters }: Props) {
                         </p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
+                    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                         {products.data.map((product) => {
                             const isAvailable = product.stock_good > 0;
                             return (
                                 <div
                                     key={product.id}
-                                    className="group relative flex flex-col justify-between rounded-2xl border border-border/60 bg-card p-4 shadow-sm transition-all hover:shadow-md hover:border-primary/40"
+                                    className="group relative flex min-w-0 flex-col justify-between rounded-lg border bg-card p-4"
                                 >
                                     <button
                                         type="button"
@@ -211,7 +201,7 @@ export default function CatalogIndex({ products, categories, filters }: Props) {
                                     </button>
                                     <div>
                                         {/* Top Image / Placeholder */}
-                                        <div className="relative mb-3 flex h-36 w-full items-center justify-center rounded-xl bg-gradient-to-br from-primary/5 via-muted to-primary/10 overflow-hidden">
+                                        <div className="relative mb-3 flex h-36 w-full items-center justify-center overflow-hidden rounded-md bg-muted">
                                             {product.photo_url ? (
                                                 <img
                                                     src={product.photo_url}

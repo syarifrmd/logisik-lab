@@ -18,12 +18,17 @@ export default function ClassroomTaskForm({
     onSaved: () => void;
 }) {
     const [taskError, setTaskError] = useState<string>();
+    const [automatic, setAutomatic] = useState(
+        !task || task.required_activity_count !== null,
+    );
     const form = useForm({
         title: task?.title ?? '',
         module: task?.module ?? 'products',
         instructions: task?.instructions ?? '',
         due_date: task?.due_date ?? '',
+        required_activity_count: String(task?.required_activity_count ?? 1),
     });
+    const activity = taskModules[form.data.module].activity;
 
     return (
         <form
@@ -32,6 +37,18 @@ export default function ClassroomTaskForm({
                 event.preventDefault();
                 setTaskError(undefined);
                 const options = { preserveScroll: true, onSuccess: onSaved };
+                const submitter = (event.nativeEvent as SubmitEvent).submitter;
+                const publish =
+                    submitter instanceof HTMLButtonElement &&
+                    submitter.value === 'publish';
+                form.transform((data) => ({
+                    ...data,
+                    publish,
+                    required_activity_count:
+                        automatic && activity
+                            ? data.required_activity_count
+                            : null,
+                }));
                 if (task) {
                     form.patch(update.url([classroom, task.id]), {
                         ...options,
@@ -63,12 +80,12 @@ export default function ClassroomTaskForm({
                         id="task-module"
                         className="min-h-11 min-w-0 rounded-md border border-input bg-background px-3 text-sm"
                         value={form.data.module}
-                        onChange={(event) =>
+                        onChange={(event) => {
                             form.setData(
                                 'module',
                                 event.target.value as ClassroomTask['module'],
-                            )
-                        }
+                            );
+                        }}
                     >
                         {Object.entries(taskModules).map(([key, module]) => (
                             <option key={key} value={key}>
@@ -92,6 +109,54 @@ export default function ClassroomTaskForm({
                     <InputError message={form.errors.due_date} />
                 </div>
             </div>
+            {activity ? (
+                <fieldset className="grid gap-2 rounded-md border p-3">
+                    <legend className="px-1 text-sm font-medium">
+                        Validasi pengumpulan
+                    </legend>
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                        <input
+                            type="checkbox"
+                            checked={automatic}
+                            onChange={(event) =>
+                                setAutomatic(event.target.checked)
+                            }
+                        />
+                        Setujui otomatis jika target tercapai
+                    </label>
+                    {automatic && (
+                        <>
+                            <Label htmlFor="task-target">
+                                Jumlah {activity}
+                            </Label>
+                            <Input
+                                id="task-target"
+                                type="number"
+                                min={1}
+                                max={100}
+                                required
+                                className="min-h-11"
+                                value={form.data.required_activity_count}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'required_activity_count',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Aktivitas dihitung setelah tugas terbit. Arsip
+                                dan pembatalan dikecualikan.
+                            </p>
+                        </>
+                    )}
+                    <InputError message={form.errors.required_activity_count} />
+                </fieldset>
+            ) : (
+                <p className="text-sm text-muted-foreground">
+                    Guru meninjau hasil siswa pada modul ini.
+                </p>
+            )}
             <div className="grid gap-2">
                 <Label htmlFor="task-instructions">
                     Instruksi dan hasil yang perlu dikumpulkan
@@ -109,13 +174,26 @@ export default function ClassroomTaskForm({
                 <InputError message={form.errors.instructions} />
             </div>
             <InputError role="alert" message={taskError} />
-            <Button
-                className="min-h-11 sm:justify-self-end"
-                type="submit"
-                disabled={form.processing}
-            >
-                {form.processing ? 'Menyimpan…' : 'Simpan draf'}
-            </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                    className="min-h-11"
+                    type="submit"
+                    variant={task ? 'default' : 'outline'}
+                    disabled={form.processing}
+                >
+                    Simpan draf
+                </Button>
+                {!task && (
+                    <Button
+                        className="min-h-11"
+                        type="submit"
+                        value="publish"
+                        disabled={form.processing}
+                    >
+                        Terbitkan tugas
+                    </Button>
+                )}
+            </div>
         </form>
     );
 }

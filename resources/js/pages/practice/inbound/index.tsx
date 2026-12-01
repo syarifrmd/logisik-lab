@@ -41,11 +41,11 @@ export default function InboundIndex({ transactions, filters }: Props) {
         <PracticeLayout title="Barang Masuk">
             <div className="space-y-4">
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <h1 className="text-lg font-bold">Barang Masuk</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Barang Masuk</h1>
                     <Link
                         href={practice.inbound.create.url()}
-                        className="flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm active:scale-95 transition-transform"
+                        className="flex items-center gap-1.5 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                     >
                         <Plus className="h-4 w-4" />
                         Catat
@@ -108,7 +108,7 @@ export default function InboundIndex({ transactions, filters }: Props) {
                             <Link
                                 key={tx.id}
                                 href={practice.inbound.show.url({ transaction: tx.id })}
-                                className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-sm"
+                                className="flex items-center gap-3 rounded-lg border bg-card p-4"
                             >
                                 <div className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${tx.voided_at ? 'bg-muted' : 'bg-teal-100'}`}>
                                     <ArrowDownToLine className={`h-5 w-5 ${tx.voided_at ? 'text-muted-foreground' : 'text-teal-600'}`} />

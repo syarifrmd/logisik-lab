@@ -1,14 +1,5 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import {
-    BookOpen,
-    ChevronRight,
-    GraduationCap,
-    Plus,
-    Search,
-    Users,
-    Activity,
-    Boxes,
-} from 'lucide-react';
+import { BookOpen, ChevronRight, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import AdminLayout from '@/layouts/admin-layout';
 import InputError from '@/components/input-error';
@@ -44,71 +35,54 @@ export default function Dashboard({ classrooms, stats, filters }: Props) {
     const year =
         now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
     const form = useForm({ name: '', academic_year: `${year}/${year + 1}` });
-    const cards = [
+    const overview = [
         {
             label: 'Kelas dikelola',
             value: stats.classroom_count,
-            icon: BookOpen,
         },
-        { label: 'Siswa terdaftar', value: stats.student_count, icon: Users },
-        { label: 'Aktif hari ini', value: stats.active_today, icon: Activity },
+        { label: 'Siswa terdaftar', value: stats.student_count },
+        { label: 'Aktif hari ini', value: stats.active_today },
         {
             label: 'Sudah mengisi barang',
             value: stats.started_count,
-            icon: Boxes,
         },
     ];
 
     return (
         <AdminLayout title="Dashboard Guru">
-            <div className="space-y-7">
-                <section className="rounded-2xl border border-primary/15 bg-primary/5 p-5 sm:p-7">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 text-xs font-semibold text-primary">
-                        <GraduationCap className="size-3.5" />
-                        Admin (Guru)
-                    </span>
-                    <h1 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
-                        Pembelajaran logistik, dalam pantauan.
+            <div className="space-y-6 sm:space-y-8">
+                <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-5">
+                    <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                        Kelas saya
                     </h1>
-                    <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                        Kelola kelas, lihat aktivitas siswa, dan temukan langkah
-                        praktik yang masih perlu didampingi.
-                    </p>
-                </section>
-                <section
+                    <button
+                        type="button"
+                        onClick={() => setCreateOpen(true)}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                    >
+                        <Plus aria-hidden="true" className="size-4" />
+                        Buat kelas
+                    </button>
+                </header>
+                <dl
                     aria-label="Ringkasan pembelajaran"
-                    className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+                    className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4"
                 >
-                    {cards.map((card) => (
+                    {overview.map(({ label, value }) => (
                         <div
-                            key={card.label}
-                            className="rounded-2xl border bg-card p-4 sm:p-5"
+                            key={label}
+                            className="flex min-w-0 flex-col gap-1 bg-card p-4 sm:px-5"
                         >
-                            <card.icon className="mb-3 size-5 text-primary" />
-                            <p className="text-2xl font-bold">{card.value}</p>
-                            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-                                {card.label}
-                            </p>
+                            <dt className="text-sm text-muted-foreground">
+                                {label}
+                            </dt>
+                            <dd className="mt-auto text-2xl font-semibold tracking-tight wrap-anywhere tabular-nums">
+                                {value.toLocaleString('id-ID')}
+                            </dd>
                         </div>
                     ))}
-                </section>
+                </dl>
                 <section className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 className="text-lg font-bold">Kelas Saya</h2>
-                            <p className="text-xs text-muted-foreground">
-                                Setiap kelas memiliki daftar siswa dan
-                                progresnya sendiri.
-                            </p>
-                        </div>
-                        <button
-                            onClick={() => setCreateOpen(true)}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-                        >
-                            <Plus className="size-4" />
-                            Buat Kelas
-                        </button>
-                    </div>
                     <form
                         onSubmit={(event) => {
                             event.preventDefault();
@@ -118,9 +92,9 @@ export default function Dashboard({ classrooms, stats, filters }: Props) {
                                 { preserveState: true, preserveScroll: true },
                             );
                         }}
-                        className="flex gap-2"
+                        className="flex max-w-md gap-2"
                     >
-                        <div className="relative flex-1">
+                        <div className="relative min-w-0 flex-1">
                             <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" />
                             <input
                                 aria-label="Cari nama kelas"
@@ -137,63 +111,74 @@ export default function Dashboard({ classrooms, stats, filters }: Props) {
                         </button>
                     </form>
                     {classrooms.data.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed bg-card px-5 py-12 text-center">
-                            <BookOpen className="mx-auto mb-3 size-9 text-primary/50" />
+                        <div className="rounded-lg border border-dashed bg-card px-5 py-8">
                             <h3 className="font-semibold">
                                 {filters.search
                                     ? 'Kelas tidak ditemukan'
-                                    : 'Kelas pertama dimulai di sini'}
+                                    : 'Belum ada kelas'}
                             </h3>
-                            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+                            <p className="mt-2 max-w-md text-sm text-muted-foreground">
                                 {filters.search
                                     ? 'Coba kata kunci lain untuk mencari kelas.'
                                     : 'Buat kelas, lalu minta siswa memilih kelas tersebut saat mendaftar. Akun siswa lama juga dapat ditambahkan melalui email.'}
                             </p>
                         </div>
                     ) : (
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <ul className="divide-y rounded-lg border bg-card">
                             {classrooms.data.map((classroom) => (
-                                <Link
-                                    key={classroom.id}
-                                    href={show(classroom.id)}
-                                    className="group rounded-2xl border bg-card p-5 transition hover:border-primary/40 hover:shadow-sm"
-                                >
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="rounded-lg bg-primary/10 p-2.5 text-primary">
-                                            <BookOpen className="size-5" />
-                                        </span>
-                                        <span
-                                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${classroom.is_active ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}
+                                <li key={classroom.id}>
+                                    <Link
+                                        href={show(classroom.id)}
+                                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:grid-cols-[minmax(0,1fr)_10rem_8rem_auto] sm:gap-4 sm:px-5"
+                                    >
+                                        <div className="flex min-w-0 items-start gap-3">
+                                            <BookOpen
+                                                aria-hidden="true"
+                                                className="mt-0.5 hidden size-5 shrink-0 text-primary sm:block"
+                                            />
+                                            <div className="min-w-0">
+                                                <h2 className="font-semibold wrap-anywhere">
+                                                    {classroom.name}
+                                                </h2>
+                                                <p className="mt-0.5 text-xs wrap-anywhere text-muted-foreground">
+                                                    {classroom.academic_year} /{' '}
+                                                    {classroom.code}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <p
+                                            className={`col-span-2 flex items-center gap-2 text-xs sm:col-auto ${classroom.is_active ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}`}
                                         >
+                                            <span
+                                                aria-hidden="true"
+                                                className="size-1.5 shrink-0 rounded-full bg-current"
+                                            />
                                             {classroom.is_active
                                                 ? 'Pendaftaran dibuka'
                                                 : 'Pendaftaran ditutup'}
-                                        </span>
-                                    </div>
-                                    <h3 className="mt-4 text-lg font-bold break-words">
-                                        {classroom.name}
-                                    </h3>
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                        Tahun ajaran {classroom.academic_year} ·{' '}
-                                        {classroom.code}
-                                    </p>
-                                    <div className="mt-5 flex items-end justify-between gap-2 border-t pt-4">
-                                        <div>
-                                            <p className="text-sm font-semibold">
-                                                {classroom.students_count} siswa
-                                            </p>
-                                            <p className="mt-1 text-xs text-muted-foreground">
-                                                {
-                                                    classroom.active_students_count
-                                                }{' '}
-                                                aktif hari ini
-                                            </p>
+                                        </p>
+                                        <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 sm:col-auto sm:block">
+                                            <div>
+                                                <p className="text-sm font-semibold">
+                                                    {classroom.students_count}{' '}
+                                                    siswa
+                                                </p>
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    {
+                                                        classroom.active_students_count
+                                                    }{' '}
+                                                    aktif hari ini
+                                                </p>
+                                            </div>
                                         </div>
-                                        <ChevronRight className="size-5 text-primary transition group-hover:translate-x-1" />
-                                    </div>
-                                </Link>
+                                        <ChevronRight
+                                            aria-hidden="true"
+                                            className="col-start-2 row-start-1 size-4 text-muted-foreground sm:col-start-4"
+                                        />
+                                    </Link>
+                                </li>
                             ))}
-                        </div>
+                        </ul>
                     )}
                     <PaginationLinks page={classrooms} />
                 </section>

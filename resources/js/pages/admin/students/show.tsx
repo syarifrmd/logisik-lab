@@ -13,10 +13,18 @@ import {
 import { useState } from 'react';
 import AdminLayout from '@/layouts/admin-layout';
 import PaginationLinks from '@/components/pagination-links';
+import { ResetProgressDialog } from '@/components/reset-progress';
 import StudentProgressBar from '@/components/student-progress-bar';
 import { show as showClassroom } from '@/routes/admin/classrooms';
+import { show as showTask } from '@/routes/admin/classrooms/tasks';
 import { show } from '@/routes/admin/students';
 import { formatDate, formatRp } from '@/lib/format';
+import {
+    taskActivityProgress,
+    taskModules,
+    taskStatus,
+} from '@/lib/classroom-tasks';
+import type { TaskWithProgress } from '@/lib/classroom-tasks';
 import type { Product, Shipment, StockTransaction } from '@/types';
 import type { Classroom, PageData, StudentProgress } from '@/types/classroom';
 
@@ -29,6 +37,8 @@ type Props = {
     student: { id: number; name: string; email: string; created_at: string };
     classroom: Classroom;
     progress: StudentProgress;
+    classroomTasks: PageData<TaskWithProgress>;
+    collectedTasks: number;
     records: PageData<RecordItem>;
     filters: { tab: Tab; search: string };
 };
@@ -245,6 +255,8 @@ export default function StudentShow({
     student,
     classroom,
     progress,
+    classroomTasks,
+    collectedTasks,
     records,
     filters,
 }: Props) {
@@ -287,6 +299,61 @@ export default function StudentShow({
                               })
                             : 'Belum ada aktivitas'}
                     </p>
+                    <div className="mt-4">
+                        <ResetProgressDialog student={student} />
+                    </div>
+                </section>
+                <section className="space-y-3">
+                    <header>
+                        <h2 className="text-lg font-semibold">
+                            Progres tugas kelas
+                        </h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {collectedTasks} dari {classroomTasks.total} tugas
+                            sudah dikumpulkan
+                        </p>
+                    </header>
+                    {classroomTasks.data.length === 0 ? (
+                        <p className="rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground">
+                            Belum ada tugas terbit untuk kelas ini.
+                        </p>
+                    ) : (
+                        <ul className="divide-y rounded-lg border bg-card">
+                            {classroomTasks.data.map((task) => (
+                                <li key={task.id}>
+                                    <Link
+                                        href={showTask([classroom.id, task.id])}
+                                        className="grid min-h-14 gap-1 px-4 py-3 hover:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_12rem] sm:gap-3"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="font-medium wrap-anywhere">
+                                                {task.title}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {taskModules[task.module].label}
+                                            </p>
+                                        </div>
+                                        <div className="text-sm">
+                                            <p className="text-primary">
+                                                {taskStatus(
+                                                    task.submissions[0],
+                                                    task.required_activity_count !==
+                                                        null,
+                                                )}
+                                            </p>
+                                            {task.required_activity_count !==
+                                                null && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    {taskActivityProgress(task)}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    <PaginationLinks page={classroomTasks} />
                 </section>
                 <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
                     <div className="rounded-2xl border bg-card p-5">

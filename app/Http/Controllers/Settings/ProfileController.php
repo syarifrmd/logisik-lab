@@ -78,7 +78,7 @@ class ProfileController extends Controller
 
         $resetStudentProgressService->reset($request->user());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Progres praktik berhasil direset.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Progres praktik dan tugas berhasil direset.']);
 
         return to_route('profile.edit')->with('resetProgress', true);
     }

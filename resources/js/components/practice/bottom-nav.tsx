@@ -87,7 +87,7 @@ function isActive(url: string, item: NavItem): boolean {
 }
 
 const mobileItemClass =
-    'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-xs font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary';
+    'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-[11px] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary sm:text-xs';
 const menuItemClass =
     'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary';
 
@@ -118,7 +118,7 @@ function LogoutLink({ close }: { close?: () => void }) {
             href={logout()}
             as="button"
             onClick={close}
-            className={cn(menuItemClass, 'text-destructive')}
+            className={cn(menuItemClass, 'text-destructive-foreground')}
         >
             <LogOut className="size-4" aria-hidden="true" />
             Keluar

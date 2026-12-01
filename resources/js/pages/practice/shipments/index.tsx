@@ -215,7 +215,7 @@ export default function ShipmentIndex({
                                 onChange={(event) =>
                                     setSearch(event.target.value)
                                 }
-                                placeholder="Cari nomor, asal, atau tujuan"
+                                placeholder="Nomor, asal, atau tujuan"
                                 className={`${filterClass} pl-9`}
                             />
                         </div>
@@ -227,7 +227,7 @@ export default function ShipmentIndex({
                             Cari
                         </Button>
                     </form>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div className="grid gap-2 min-[380px]:grid-cols-2 md:grid-cols-4">
                         <select
                             aria-label="Jenis pengiriman"
                             value={filters.shipment_type ?? ''}
