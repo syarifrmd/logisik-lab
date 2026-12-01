@@ -1,4 +1,4 @@
-import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import {
     ChevronLeft,
     CheckCircle2,
@@ -15,6 +15,7 @@ import type { Shipment } from '@/types';
 import practice from '@/routes/practice';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 
 type Props = {
     shipment: Shipment;
@@ -52,12 +53,12 @@ const documentTypesByMode: Record<string, Array<{ val: string; label: string }>>
 };
 
 export default function ShipmentShow({ shipment }: Props) {
-    const { errors } = usePage().props as { errors: Record<string, string> };
-
     // Dialog states
     const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
     const [receiveDialogOpen, setReceiveDialogOpen] = useState(false);
     const [docDialogOpen, setDocDialogOpen] = useState(false);
+    const [advanceDialogOpen, setAdvanceDialogOpen] = useState(false);
+    const advanceForm = useForm<{ status: 'shipped' | 'in_transit' }>({ status: 'shipped' });
 
     // Cancel form
     const cancelForm = useForm({
@@ -85,22 +86,20 @@ export default function ShipmentShow({ shipment }: Props) {
         bg: 'bg-muted border-border',
     };
 
-    function handleAdvanceStatus(newStatus: string) {
-        if (!confirm(`Ubah status menjadi ${statusConfig[newStatus].label}?`)) return;
-        router.post(practice.shipments.status.url(shipment.id), {
-            status: newStatus,
-        });
+    function handleAdvanceStatus(newStatus: 'shipped' | 'in_transit', trigger: HTMLButtonElement) {
+        trigger.focus({ preventScroll: true });
+        advanceForm.clearErrors();
+        advanceForm.setData('status', newStatus);
+        setAdvanceDialogOpen(true);
     }
 
-    function handleCancelSubmit(e: React.FormEvent) {
-        e.preventDefault();
+    function handleCancelSubmit() {
         cancelForm.post(practice.shipments.cancel.url(shipment.id), {
             onSuccess: () => setCancelDialogOpen(false),
         });
     }
 
-    function handleReceiveSubmit(e: React.FormEvent) {
-        e.preventDefault();
+    function handleReceiveSubmit() {
         receiveForm.post(practice.shipments.status.url(shipment.id), {
             onSuccess: () => setReceiveDialogOpen(false),
         });
@@ -199,14 +198,18 @@ export default function ShipmentShow({ shipment }: Props) {
                                 <>
                                     <button
                                         type="button"
-                                        onClick={() => handleAdvanceStatus('shipped')}
+                                        onClick={(event) => handleAdvanceStatus('shipped', event.currentTarget)}
                                         className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 text-xs font-bold text-white shadow-sm transition-all"
                                     >
                                         Konfirmasi Dikirim
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => setCancelDialogOpen(true)}
+                                        onClick={(event) => {
+                                            event.currentTarget.focus({ preventScroll: true });
+                                            cancelForm.clearErrors();
+                                            setCancelDialogOpen(true);
+                                        }}
                                         className="rounded-xl border border-destructive/40 text-destructive hover:bg-destructive/10 px-3 py-2.5 text-xs font-semibold"
                                     >
                                         Batalkan
@@ -217,7 +220,7 @@ export default function ShipmentShow({ shipment }: Props) {
                             {shipment.status === 'shipped' && (
                                 <button
                                     type="button"
-                                    onClick={() => handleAdvanceStatus('in_transit')}
+                                    onClick={(event) => handleAdvanceStatus('in_transit', event.currentTarget)}
                                     className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 py-2.5 text-xs font-bold text-white shadow-sm transition-all"
                                 >
                                     Mulai Perjalanan
@@ -227,7 +230,11 @@ export default function ShipmentShow({ shipment }: Props) {
                             {shipment.status === 'in_transit' && (
                                 <button
                                     type="button"
-                                    onClick={() => setReceiveDialogOpen(true)}
+                                    onClick={(event) => {
+                                        event.currentTarget.focus({ preventScroll: true });
+                                        receiveForm.clearErrors();
+                                        setReceiveDialogOpen(true);
+                                    }}
                                     className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 py-2.5 text-xs font-bold text-white shadow-sm transition-all"
                                 >
                                     Konfirmasi Barang Diterima
@@ -242,7 +249,6 @@ export default function ShipmentShow({ shipment }: Props) {
                             )}
                         </div>
 
-                        {errors.status && !receiveDialogOpen && <p role="alert" className="text-sm text-destructive">{errors.status}</p>}
                     </div>
                 )}
 
@@ -417,73 +423,49 @@ export default function ShipmentShow({ shipment }: Props) {
                 )}
             </div>
 
-            {/* Cancel Dialog */}
-            <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
-                <DialogContent className="max-w-md rounded-2xl p-5">
-                    <DialogHeader>
-                        <DialogTitle className="text-sm font-bold text-destructive">
-                            Batalkan Pengiriman
-                        </DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={handleCancelSubmit} className="space-y-3">
-                        <p className="text-xs text-muted-foreground">
-                            Pembatalan hanya diperbolehkan saat status Dijadwalkan. Alokasi kuantitas barang keluar akan dilepaskan kembali.
-                        </p>
-                        <div className="space-y-1">
-                            <label className="text-xs font-semibold text-foreground">Alasan Pembatalan *</label>
-                            <textarea
-                                value={cancelForm.data.reason}
-                                onChange={(e) => cancelForm.setData('reason', e.target.value)}
-                                rows={3}
-                                className="w-full rounded-xl border border-input p-2.5 text-xs focus:border-destructive focus:outline-none"
-                                placeholder="Jelaskan alasan pembatalan (minimal 5 karakter)..."
-                                required
-                            />
-                        </div>
-                        <button
-                            type="submit"
-                            disabled={cancelForm.processing || cancelForm.data.reason.length < 5}
-                            className="w-full rounded-xl bg-destructive py-2.5 text-xs font-bold text-white shadow-sm disabled:opacity-50"
-                        >
-                            Konfirmasi Pembatalan
-                        </button>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <ConfirmationDialog
+                open={advanceDialogOpen}
+                onClose={() => setAdvanceDialogOpen(false)}
+                onConfirm={() => advanceForm.post(practice.shipments.status.url(shipment.id), { preserveScroll: true, onSuccess: () => setAdvanceDialogOpen(false) })}
+                title={`Ubah status menjadi ${statusConfig[advanceForm.data.status].label}?`}
+                description={`Status baru akan dicatat pada riwayat pengiriman ${shipment.shipment_number}.`}
+                confirmLabel={advanceForm.data.status === 'shipped' ? 'Tandai Dikirim' : 'Mulai Perjalanan'}
+                processing={advanceForm.processing}
+                error={advanceForm.errors.status}
+            />
 
-            {/* Receive Dialog */}
-            <Dialog open={receiveDialogOpen} onOpenChange={setReceiveDialogOpen}>
-                <DialogContent className="max-w-md rounded-2xl p-5">
-                    <DialogHeader>
-                        <DialogTitle className="text-sm font-bold text-emerald-600">
-                            Konfirmasi Barang Diterima
-                        </DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={handleReceiveSubmit} className="space-y-3">
-                        <div className="space-y-1">
-                            <label className="text-xs font-semibold text-foreground">Tanggal Diterima *</label>
-                            <input
-                                type="date"
-                                value={receiveForm.data.received_date}
-                                onChange={(e) => receiveForm.setData('received_date', e.target.value)}
-                                className="w-full rounded-xl border border-input p-2.5 text-xs"
-                                max={new Date().toISOString().slice(0, 10)}
-                                required
-                            />
-                        </div>
-                        {(receiveForm.errors.received_date || receiveForm.errors.status) && (
-                            <p role="alert" className="text-sm text-destructive">{receiveForm.errors.received_date ?? receiveForm.errors.status}</p>
-                        )}
-                        <button
-                            type="submit"
-                            disabled={receiveForm.processing}
-                            className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm"
-                        >
-                            Konfirmasi Selesai Diterima
-                        </button>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <ConfirmationDialog
+                open={cancelDialogOpen}
+                onClose={() => setCancelDialogOpen(false)}
+                onConfirm={handleCancelSubmit}
+                title="Batalkan pengiriman?"
+                description={`Alokasi muatan pengiriman ${shipment.shipment_number} akan dilepaskan.`}
+                confirmLabel="Batalkan Pengiriman"
+                processing={cancelForm.processing}
+                error={cancelForm.errors.reason ?? (cancelForm.errors as Record<string, string>).cancel}
+                destructive
+            >
+                <label className="grid gap-2 text-sm font-medium">
+                    Alasan pembatalan
+                    <textarea value={cancelForm.data.reason} onChange={(event) => cancelForm.setData('reason', event.target.value)} rows={3} minLength={5} maxLength={500} required readOnly={cancelForm.processing} aria-invalid={Boolean(cancelForm.errors.reason)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-primary" />
+                </label>
+            </ConfirmationDialog>
+
+            <ConfirmationDialog
+                open={receiveDialogOpen}
+                onClose={() => setReceiveDialogOpen(false)}
+                onConfirm={handleReceiveSubmit}
+                title="Konfirmasi barang diterima"
+                description={`Tanggal penerimaan akan dicatat untuk pengiriman ${shipment.shipment_number}.`}
+                confirmLabel="Tandai Diterima"
+                processing={receiveForm.processing}
+                error={receiveForm.errors.received_date ?? receiveForm.errors.status}
+            >
+                <label className="grid gap-2 text-sm font-medium">
+                    Tanggal diterima
+                    <input type="date" value={receiveForm.data.received_date} onChange={(event) => receiveForm.setData('received_date', event.target.value)} max={new Date().toISOString().slice(0, 10)} required readOnly={receiveForm.processing} aria-invalid={Boolean(receiveForm.errors.received_date)} className="min-h-11 w-full min-w-0 rounded-lg border bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-primary" />
+                </label>
+            </ConfirmationDialog>
 
             {/* Add Document Dialog */}
             <Dialog open={docDialogOpen} onOpenChange={setDocDialogOpen}>

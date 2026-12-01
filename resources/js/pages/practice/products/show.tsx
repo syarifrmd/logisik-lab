@@ -1,4 +1,6 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import { useState } from 'react';
+import { ProductArchiveDialog } from '@/components/practice/product-archive-dialog';
 import { ChevronLeft, Package, Archive, ArchiveRestore, ArrowDownToLine, ArrowUpFromLine, Pencil, Barcode } from 'lucide-react';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import { formatRp, formatDate } from '@/lib/format';
@@ -17,13 +19,7 @@ const reasonLabel: Record<string, string> = { sale: 'Penjualan', usage: 'Pemakai
 export default function ProductShow({ product, barcodeSvg }: Props) {
     const transactions = product.stock_transactions ?? [];
 
-    function handleArchiveToggle() {
-        const isArchived = !!product.archived_at;
-        const url = isArchived
-            ? practice.products.reactivate.url({ product: product.id })
-            : practice.products.archive.url({ product: product.id });
-        router.post(url, {}, { preserveScroll: true });
-    }
+    const [archiveOpen, setArchiveOpen] = useState(false);
 
     return (
         <PracticeLayout title={product.name}>
@@ -203,7 +199,11 @@ export default function ProductShow({ product, barcodeSvg }: Props) {
 
                 {/* Archive action */}
                 <button
-                    onClick={handleArchiveToggle}
+                    type="button"
+                    onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
+                        setArchiveOpen(true);
+                    }}
                     className={`flex w-full items-center justify-center gap-2 rounded-2xl border py-3 text-sm font-medium transition-colors ${
                         product.archived_at
                             ? 'border-teal-600 text-teal-600 hover:bg-teal-50'
@@ -215,6 +215,7 @@ export default function ProductShow({ product, barcodeSvg }: Props) {
                 </button>
 
                 <div className="pb-4" />
+                <ProductArchiveDialog product={archiveOpen ? product : null} onClose={() => setArchiveOpen(false)} />
             </div>
 
         </PracticeLayout>

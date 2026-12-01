@@ -23,7 +23,7 @@ export default function PracticeLayout({ title, children }: Props) {
                         userName={userName}
                         classroomName={classroomName}
                     />
-                    <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
+                    <main tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 pt-5 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
                         {children}
                     </main>
                 </div>

@@ -1,6 +1,6 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
-import { ChevronLeft, ArrowDownToLine, AlertTriangle, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { Link } from '@inertiajs/react';
+import { ChevronLeft, ArrowDownToLine, AlertTriangle } from 'lucide-react';
+import { VoidTransactionDialog } from '@/components/practice/void-transaction-dialog';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import { formatDate, formatRp } from '@/lib/format';
 import type { StockTransaction } from '@/types';
@@ -13,18 +13,7 @@ type Props = {
 const conditionLabel = (c: string) => (c === 'good' ? 'Baik' : 'Rusak');
 
 export default function InboundShow({ transaction }: Props) {
-    const { errors } = usePage().props as { errors: Record<string, string> };
-    const [showVoidForm, setShowVoidForm] = useState(false);
-    const { data, setData, post, processing } = useForm({ reason: '' });
     const isVoided = !!transaction.voided_at;
-
-    function handleVoid(e: React.FormEvent) {
-        e.preventDefault();
-        if (!confirm('Yakin ingin membatalkan transaksi ini? Stok akan dikembalikan.')) return;
-        post(practice.inbound.void.url({ transaction: transaction.id }), {
-            onSuccess: () => setShowVoidForm(false),
-        });
-    }
 
     return (
         <PracticeLayout title={transaction.transaction_number}>
@@ -121,52 +110,7 @@ export default function InboundShow({ transaction }: Props) {
 
                 {/* Void action */}
                 {!isVoided && (
-                    <div className="rounded-2xl bg-card p-4 shadow-sm space-y-3">
-                        {!showVoidForm ? (
-                            <button
-                                onClick={() => setShowVoidForm(true)}
-                                className="flex w-full items-center justify-center gap-2 rounded-xl border border-destructive py-2.5 text-sm font-medium text-destructive"
-                            >
-                                <AlertTriangle className="h-4 w-4" />
-                                Batalkan Transaksi
-                            </button>
-                        ) : (
-                            <form onSubmit={handleVoid} className="space-y-3">
-                                <p className="text-sm font-semibold text-destructive">Konfirmasi Pembatalan</p>
-                                <p className="text-xs text-muted-foreground">Stok akan dikembalikan seperti sebelum transaksi ini.</p>
-                                <div>
-                                    <label className="block text-sm font-medium mb-1">Alasan Pembatalan *</label>
-                                    <textarea
-                                        value={data.reason}
-                                        onChange={(e) => setData('reason', e.target.value)}
-                                        rows={2}
-                                        placeholder="Jelaskan alasan pembatalan..."
-                                        className="w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-destructive bg-background"
-                                        required
-                                    />
-                                    {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
-                                    {errors.void && <p className="text-xs text-destructive">{errors.void}</p>}
-                                </div>
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowVoidForm(false)}
-                                        className="flex-1 rounded-xl border border-border py-2.5 text-sm font-medium"
-                                    >
-                                        Batal
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-destructive py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                                    >
-                                        {processing && <Loader2 className="h-4 w-4 animate-spin" />}
-                                        Konfirmasi
-                                    </button>
-                                </div>
-                            </form>
-                        )}
-                    </div>
+                    <VoidTransactionDialog action={practice.inbound.void.url(transaction.id)} reference={transaction.transaction_number} direction="inbound" />
                 )}
 
                 <div className="pb-4" />

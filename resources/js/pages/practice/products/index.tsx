@@ -1,11 +1,12 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Package, Plus, Search, X, ChevronRight, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import { formatRp } from '@/lib/format';
 import type { Product, Paginated } from '@/types';
 import practice from '@/routes/practice';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
+import { ProductArchiveDialog } from '@/components/practice/product-archive-dialog';
 
 type Props = {
     products: Paginated<Product>;
@@ -17,6 +18,7 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
     const [search, setSearch] = useState(filters.search ?? '');
     const [debounced, setDebounced] = useState(search);
     const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+    const [archiveTarget, setArchiveTarget] = useState<Product | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
     const isArchived = filters.status === 'archived';
@@ -44,17 +46,6 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
         );
     }
 
-    function handleArchiveToggle(product: Product) {
-        if (!product.id) {
-            return;
-        }
-
-        const url = isArchived
-            ? `/praktik/barang/${product.id}/reactivate`
-            : `/praktik/barang/${product.id}/archive`;
-        router.post(url, {}, { preserveScroll: true });
-    }
-
     function handleDelete(product: Product) {
         if (!product.id) {
             return;
@@ -70,7 +61,7 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
         }
 
         setIsDeleting(true);
-        router.delete(`/praktik/barang/${deleteTarget.id}`, {
+        router.delete(practice.products.destroy.url(deleteTarget.id), {
             preserveScroll: true,
             onSuccess: () => setDeleteTarget(null),
             onError: (errors) => {
@@ -215,7 +206,11 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
                                         Edit
                                     </Link>
                                     <button
-                                        onClick={() => handleArchiveToggle(product)}
+                                        type="button"
+                                        onClick={(event) => {
+                                            event.currentTarget.focus({ preventScroll: true });
+                                            setArchiveTarget(product);
+                                        }}
                                         className="flex flex-1 items-center justify-center gap-1 py-2.5 text-xs font-medium text-amber-600"
                                     >
                                         {isArchived ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
@@ -223,7 +218,10 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
                                     </button>
                                     {canDelete && (
                                         <button
-                                            onClick={() => handleDelete(product)}
+                                            onClick={(event) => {
+                                                event.currentTarget.focus({ preventScroll: true });
+                                                handleDelete(product);
+                                            }}
                                             className="flex flex-1 items-center justify-center gap-1 py-2.5 text-xs font-medium text-destructive"
                                         >
                                             <Trash2 className="h-3.5 w-3.5" />
@@ -262,45 +260,18 @@ export default function ProductsIndex({ products, categories, filters }: Props) 
                 )}
             </div>
 
-            <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && !isDeleting && setDeleteTarget(null)}>
-                <DialogContent className="max-w-md rounded-2xl p-5">
-                    <DialogHeader>
-                        <DialogTitle className="text-sm font-bold text-destructive">
-                            Hapus Barang?
-                        </DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-3">
-                        <p className="text-sm text-muted-foreground">
-                            Barang <strong className="text-foreground">{deleteTarget?.name}</strong> akan dihapus permanen.
-                            Barang hanya dapat dihapus jika stoknya sudah 0 dan belum memiliki riwayat transaksi.
-                            Jika sudah pernah digunakan, gunakan Arsipkan.
-                        </p>
-                        {deleteError && (
-                            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                                {deleteError}
-                            </p>
-                        )}
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                onClick={() => setDeleteTarget(null)}
-                                className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold"
-                                disabled={isDeleting}
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={confirmDelete}
-                                className="flex-1 rounded-xl text-white bg-destructive py-2.5 text-sm font-semibold text-destructive-foreground disabled:opacity-60"
-                                disabled={isDeleting}
-                            >
-                                {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
-                            </button>
-                        </div>
-                    </div>
-                </DialogContent>
-            </Dialog>
+            <ProductArchiveDialog product={archiveTarget} onClose={() => setArchiveTarget(null)} />
+            <ConfirmationDialog
+                open={deleteTarget !== null}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDelete}
+                title="Hapus barang?"
+                description={`${deleteTarget?.name} akan dihapus permanen. Barang hanya dapat dihapus jika stoknya 0 dan belum pernah dipakai dalam transaksi.`}
+                confirmLabel="Hapus Barang"
+                processing={isDeleting}
+                error={deleteError}
+                destructive
+            />
         </PracticeLayout>
     );
 }
