@@ -57,6 +57,12 @@ class User extends Authenticatable
         return $this->hasMany(Classroom::class, 'teacher_id');
     }
 
+    /** @return HasMany<TaskSubmission, $this> */
+    public function taskSubmissions(): HasMany
+    {
+        return $this->hasMany(TaskSubmission::class, 'student_id');
+    }
+
     /**
      * Get the practice workspace for this user.
      *

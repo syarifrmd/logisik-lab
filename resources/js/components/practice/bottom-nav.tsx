@@ -4,6 +4,7 @@ import {
     ArrowLeftRight,
     ArrowUpFromLine,
     BookOpen,
+    ClipboardList,
     FileSpreadsheet,
     Home,
     LogOut,
@@ -25,6 +26,7 @@ import {
 import { cn } from '@/lib/utils';
 import { logout } from '@/routes';
 import practice from '@/routes/practice';
+import { index as tasks } from '@/routes/practice/tasks';
 
 type NavItem = {
     label: string;
@@ -48,6 +50,7 @@ const receiptItem = {
     href: practice.shipments.receipts.url(),
     icon: Printer,
 };
+const taskItem = { label: 'Tugas saya', href: tasks.url(), icon: ClipboardList };
 
 const transactionItems: NavItem[] = [
     {
@@ -210,7 +213,7 @@ export function BottomNav() {
                 <MobileMenu
                     label="Lainnya"
                     icon={MoreHorizontal}
-                    items={moreItems}
+                    items={[taskItem, ...moreItems]}
                     showLogout
                 />
             </div>
@@ -242,6 +245,7 @@ export function DesktopNav({
                 <div className="grid gap-1">
                     {[
                         homeItem,
+                        taskItem,
                         goodsItem,
                         ...transactionItems,
                         shipmentItem,

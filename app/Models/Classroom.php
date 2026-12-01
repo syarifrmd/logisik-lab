@@ -36,6 +36,12 @@ class Classroom extends Model
         return $this->hasMany(User::class)->where('role', UserRole::Student);
     }
 
+    /** @return HasMany<ClassroomTask, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(ClassroomTask::class);
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {

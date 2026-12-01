@@ -2,6 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
     ChevronRight,
+    ClipboardList,
     Search,
     Settings2,
     UserPlus,
@@ -22,6 +23,7 @@ import {
 import { dashboard } from '@/routes/admin';
 import { show, update } from '@/routes/admin/classrooms';
 import { store } from '@/routes/admin/classrooms/students';
+import { index as tasks } from '@/routes/admin/classrooms/tasks';
 import { show as showStudent } from '@/routes/admin/students';
 import type { Classroom, PageData, StudentSummary } from '@/types/classroom';
 
@@ -69,13 +71,22 @@ export default function ClassroomShow({ classroom, students, filters }: Props) {
                                 </span>
                             </p>
                         </div>
-                        <button
-                            onClick={() => setSettingsOpen(true)}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm"
-                        >
-                            <Settings2 className="size-4" />
-                            Pengaturan
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                            <Link
+                                href={tasks(classroom.id)}
+                                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
+                            >
+                                <ClipboardList aria-hidden="true" className="size-4" />
+                                Tugas kelas
+                            </Link>
+                            <button
+                                onClick={() => setSettingsOpen(true)}
+                                className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm"
+                            >
+                                <Settings2 className="size-4" />
+                                Pengaturan
+                            </button>
+                        </div>
                     </div>
                     <div className="mt-5 rounded-xl bg-primary/5 p-3 text-xs leading-relaxed text-muted-foreground">
                         {classroom.is_active

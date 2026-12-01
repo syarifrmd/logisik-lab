@@ -6,11 +6,13 @@ import {
     ArrowUpFromLine,
     Boxes,
     ChevronRight,
+    ClipboardList,
     Package,
     Truck,
 } from 'lucide-react';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import practice from '@/routes/practice';
+import { index as tasks } from '@/routes/practice/tasks';
 
 type Stats = {
     product_count: number;
@@ -56,6 +58,7 @@ export default function PracticeHome({ stats, classrooms }: Props) {
     ];
 
     const quickActions = [
+        { label: 'Tugas saya', href: tasks.url(), icon: ClipboardList },
         {
             label: 'Data Barang',
             href: practice.products.index.url(),

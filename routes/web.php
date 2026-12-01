@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ClassroomController;
+use App\Http\Controllers\Admin\ClassroomTaskController;
 use App\Http\Controllers\Admin\StudentController;
 use App\Http\Controllers\Practice\BarcodeController;
 use App\Http\Controllers\Practice\CatalogController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Practice\OutboundController;
 use App\Http\Controllers\Practice\ProductController;
 use App\Http\Controllers\Practice\ReportController;
 use App\Http\Controllers\Practice\ShipmentController;
+use App\Http\Controllers\Practice\TaskController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -26,12 +28,23 @@ Route::middleware(['auth', 'teacher'])->prefix('admin')->name('admin.')->group(f
     Route::patch('kelas/{classroom}', [ClassroomController::class, 'update'])->name('classrooms.update');
     Route::post('kelas/{classroom}/siswa', [StudentController::class, 'store'])->name('classrooms.students.store');
     Route::get('siswa/{student}', [StudentController::class, 'show'])->name('students.show');
+
+    Route::prefix('kelas/{classroom}/tugas')->name('classrooms.tasks.')->scopeBindings()->group(function (): void {
+        Route::get('/', [ClassroomTaskController::class, 'index'])->name('index');
+        Route::post('/', [ClassroomTaskController::class, 'store'])->name('store');
+        Route::get('{task}', [ClassroomTaskController::class, 'show'])->name('show');
+        Route::patch('{task}', [ClassroomTaskController::class, 'update'])->name('update');
+        Route::post('{task}/terbitkan', [ClassroomTaskController::class, 'publish'])->name('publish');
+        Route::patch('{task}/pengumpulan/{submission}', [ClassroomTaskController::class, 'review'])->name('review');
+    });
 });
 
 Route::middleware(['auth', 'workspace'])->prefix('praktik')->name('practice.')->group(function () {
     // Beranda
     Route::get('/', [HomeController::class, 'index'])->name('home');
     Route::post('kelas', [ClassroomEnrollmentController::class, 'store'])->name('classroom.join');
+    Route::get('tugas', [TaskController::class, 'index'])->name('tasks.index');
+    Route::post('tugas/{task}/kumpulkan', [TaskController::class, 'submit'])->name('tasks.submit');
 
     // Data Barang
     Route::get('barang/{product}/foto', [ProductController::class, 'photo'])->name('products.photo');
