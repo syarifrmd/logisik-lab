@@ -20,8 +20,13 @@ class Classroom extends Model
     protected static function booted(): void
     {
         static::creating(function (Classroom $classroom): void {
-            $classroom->code ??= 'LL-'.Str::upper(Str::random(8));
+            $classroom->code ??= static::generateCode();
         });
+    }
+
+    public static function generateCode(): string
+    {
+        return 'LL-'.Str::upper(Str::random(8));
     }
 
     /** @return BelongsTo<User, $this> */
