@@ -386,6 +386,23 @@ test('the receipt list finds a shipment by its carrier tracking number', functio
             ->where('shipments.data.0.tracking_number', 'RESI-MITRA-001'));
 });
 
+test('a scanned receipt resolves its shipment only in the current workspace', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $source = createWorkflowOutbound(createWorkflowProduct($workspace));
+    $this->actingAs($user)->post(route('practice.shipments.store'), shipmentWorkflowPayload([
+        ['stock_transaction_id' => $source->id, 'quantity' => 1],
+    ]))->assertSessionHasNoErrors();
+    $shipment = Shipment::where('workspace_id', $workspace->id)->sole();
+    $search = '/praktik/transportasi/lacak';
+    $url = $search.'?'.http_build_query(['code' => ' '.strtolower($shipment->shipment_number).' ']);
+
+    $this->getJson($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['shipment_id' => $shipment->id]);
+    $this->getJson($search.'?code=BRG001')->assertNotFound();
+    $this->getJson($search.'?code[]=invalid')->assertUnprocessable()->assertJsonValidationErrors('code');
+    $this->actingAs(User::factory()->create())->getJson($url)->assertNotFound();
+});
+
 test('the owner can complete a legacy receipt without changing shipment details', function () {
     $user = User::factory()->create();
     $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);

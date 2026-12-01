@@ -6,15 +6,20 @@ import {
     Package,
     Plus,
     Printer,
+    ScanLine,
     Search,
     Truck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import { formatDate, formatRp } from '@/lib/format';
 import practice from '@/routes/practice';
 import type { Paginated, Shipment } from '@/types';
+
+const BarcodeScannerModal = lazy(
+    () => import('@/components/practice/barcode-scanner-modal'),
+);
 
 type Filters = {
     search?: string;
@@ -61,6 +66,11 @@ export default function ShipmentIndex({
     receiptOnly,
 }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
+    const [scannerOpen, setScannerOpen] = useState(false);
+    const [tracking, setTracking] = useState(false);
+    const [trackingError, setTrackingError] = useState('');
+    const trackingRequest = useRef<AbortController | null>(null);
+    useEffect(() => () => trackingRequest.current?.abort(), []);
     const title = receiptOnly ? 'Cetak Resi' : 'Pengiriman';
     const listUrl = receiptOnly
         ? practice.shipments.receipts.url()
@@ -73,6 +83,44 @@ export default function ShipmentIndex({
             { ...filters, search, [key]: value || undefined },
             { preserveState: true, preserveScroll: true },
         );
+    }
+
+    async function trackShipment(code: string) {
+        if (trackingRequest.current) return;
+        const request = new AbortController();
+        trackingRequest.current = request;
+        setTracking(true);
+        setTrackingError('');
+
+        try {
+            const response = await fetch(
+                practice.shipments.track.url({ query: { code } }),
+                {
+                    headers: { Accept: 'application/json' },
+                    signal: request.signal,
+                    cache: 'no-store',
+                },
+            );
+            if (response.status === 404 || response.status === 422) {
+                setTrackingError(
+                    'Pengiriman tidak ditemukan. Pindai barcode nomor pengiriman KRM pada resi AS LogiEdu.',
+                );
+                return;
+            }
+            if (!response.ok) throw new Error('Shipment lookup failed');
+            const { shipment_id: shipmentId }: { shipment_id: number } =
+                await response.json();
+            if (!request.signal.aborted)
+                router.visit(practice.shipments.show.url(shipmentId));
+        } catch {
+            if (!request.signal.aborted)
+                setTrackingError(
+                    'Pengiriman gagal dibuka. Periksa koneksi dan coba lagi.',
+                );
+        } finally {
+            trackingRequest.current = null;
+            if (!request.signal.aborted) setTracking(false);
+        }
     }
 
     return (
@@ -89,14 +137,63 @@ export default function ShipmentIndex({
                                 : 'Jadwalkan pengiriman dan pantau statusnya.'}
                         </p>
                     </div>
-                    {!receiptOnly && (
-                        <Button asChild className="min-h-11">
-                            <Link href={practice.shipments.create.url()}>
-                                <Plus aria-hidden="true" /> Jadwalkan Pengiriman
-                            </Link>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11"
+                            disabled={tracking || scannerOpen}
+                            onClick={() => {
+                                setTrackingError('');
+                                setScannerOpen(true);
+                            }}
+                        >
+                            <ScanLine aria-hidden="true" /> Pindai Resi
                         </Button>
-                    )}
+                        {!receiptOnly && (
+                            <Button asChild className="min-h-11">
+                                <Link href={practice.shipments.create.url()}>
+                                    <Plus aria-hidden="true" /> Jadwalkan
+                                    Pengiriman
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                 </header>
+
+                {tracking && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                        Mencari pengiriman…
+                    </p>
+                )}
+                {trackingError && (
+                    <p
+                        role="alert"
+                        className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+                    >
+                        {trackingError}
+                    </p>
+                )}
+                {scannerOpen && (
+                    <Suspense
+                        fallback={
+                            <p
+                                role="status"
+                                className="text-sm text-muted-foreground"
+                            >
+                                Membuka pemindai…
+                            </p>
+                        }
+                    >
+                        <BarcodeScannerModal
+                            open
+                            onClose={() => setScannerOpen(false)}
+                            onCodeDetected={(code) => void trackShipment(code)}
+                            title="Pindai Resi AS LogiEdu"
+                            codeLabel="Nomor pengiriman (KRM)"
+                        />
+                    </Suspense>
+                )}
 
                 <div className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
                     <form

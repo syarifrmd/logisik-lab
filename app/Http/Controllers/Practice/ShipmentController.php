@@ -14,6 +14,7 @@ use App\Models\Shipment;
 use App\Models\StockTransaction;
 use App\Services\BarcodeService;
 use App\Services\ShipmentService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -156,6 +157,18 @@ class ShipmentController extends Controller
             'shipment' => $shipment->load('items')->makeVisible(Shipment::RECEIPT_CONTACT_FIELDS),
             'barcodeSvg' => $barcodeService->svg($shipment->shipment_number),
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function track(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['code' => ['required', 'string', 'max:50']]);
+        $shipmentId = Shipment::where('workspace_id', $this->workspace($request)->id)
+            ->where('shipment_number', strtoupper(trim($validated['code'])))
+            ->value('id');
+
+        abort_if($shipmentId === null, 404);
+
+        return response()->json(['shipment_id' => $shipmentId])->header('Cache-Control', 'private, no-store');
     }
 
     public function updateReceipt(ShipmentContactsRequest $request, Shipment $shipment): RedirectResponse
