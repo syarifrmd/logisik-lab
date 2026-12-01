@@ -341,16 +341,28 @@ test('a shipment receipt shows its reference and cargo only to the workspace own
         ...shipmentWorkflowPayload([['stock_transaction_id' => $outbound->id, 'quantity' => 3]]),
         'carrier_service' => 'Ekspedisi Mitra',
         'tracking_number' => 'RESI-001',
+        'sender_name' => 'Gudang Mitra',
+        'sender_address' => 'Jalan Kargo 21',
+        'recipient_name' => 'Rani Putri',
+        'recipient_address' => 'Jalan Penerimaan 8',
+        'recipient_phone' => '0812 8000 0150',
     ])->assertSessionHasNoErrors();
     $shipment = Shipment::where('workspace_id', $workspace->id)->sole();
     $printUrl = '/praktik/transportasi/'.$shipment->id.'/resi';
 
-    $this->get($printUrl)->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get($printUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertInertia(fn (Assert $page) => $page
         ->component('practice/shipments/print')
         ->where('shipment.shipment_number', $shipment->shipment_number)
         ->where('shipment.tracking_number', 'RESI-001')
         ->where('shipment.carrier_service', 'Ekspedisi Mitra')
         ->where('shipment.destination', 'Toko Bandung')
+        ->where('shipment.sender_name', 'Gudang Mitra')
+        ->where('shipment.sender_address', 'Jalan Kargo 21')
+        ->where('shipment.recipient_name', 'Rani Putri')
+        ->where('shipment.recipient_address', 'Jalan Penerimaan 8')
+        ->where('shipment.recipient_phone', '0812 8000 0150')
+        ->where('shipment.total_weight_kg', '10.000')
+        ->where('barcodeSvg', fn (string $barcode): bool => str_contains($barcode, '<svg') && str_contains($barcode, '<rect'))
         ->where('shipment.items.0.product_name_snapshot', 'Produk QA')
         ->where('shipment.items.0.quantity', 3));
 
@@ -372,6 +384,27 @@ test('the receipt list finds a shipment by its carrier tracking number', functio
             ->where('receiptOnly', true)
             ->has('shipments.data', 1)
             ->where('shipments.data.0.tracking_number', 'RESI-MITRA-001'));
+});
+
+test('the owner can complete a legacy receipt without changing shipment details', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $outbound = createWorkflowOutbound(createWorkflowProduct($workspace));
+    $this->actingAs($user)->post(route('practice.shipments.store'), shipmentWorkflowPayload([
+        ['stock_transaction_id' => $outbound->id, 'quantity' => 1],
+    ]))->assertSessionHasNoErrors();
+    $shipment = Shipment::where('workspace_id', $workspace->id)->sole();
+    $url = route('practice.shipments.print', $shipment);
+
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('shipment.sender_name', null));
+    $this->patch($url, ['sender_name' => 'Mira', 'recipient_address' => 'Jalan Melati 5', 'status' => 'received'])
+        ->assertRedirect($url)->assertSessionHasNoErrors();
+    $this->get($url)->assertInertia(fn (Assert $page) => $page
+        ->where('shipment.sender_name', 'Mira')
+        ->where('shipment.recipient_address', 'Jalan Melati 5')
+        ->where('shipment.status', 'scheduled'));
+
+    $this->actingAs(User::factory()->create())->patch($url, ['sender_name' => []])->assertNotFound();
 });
 
 test('multiple shipments on the same date get sequential shipment numbers', function () {

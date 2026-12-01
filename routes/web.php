@@ -68,6 +68,7 @@ Route::middleware(['auth', 'workspace'])->prefix('praktik')->name('practice.')->
     // Transportasi & Pengiriman (FR-07)
     Route::get('transportasi/resi', [ShipmentController::class, 'index'])->name('shipments.receipts');
     Route::get('transportasi/{shipment}/resi', [ShipmentController::class, 'printReceipt'])->name('shipments.print');
+    Route::patch('transportasi/{shipment}/resi', [ShipmentController::class, 'updateReceipt'])->name('shipments.update-receipt');
     Route::resource('transportasi', ShipmentController::class)
         ->only(['index', 'create', 'store', 'show'])
         ->parameters(['transportasi' => 'shipment'])

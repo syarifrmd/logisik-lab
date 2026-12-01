@@ -11,7 +11,14 @@ class Shipment extends Model
 {
     use HasFactory;
 
+    public const RECEIPT_CONTACT_FIELDS = [
+        'sender_name', 'sender_address', 'sender_phone',
+        'recipient_name', 'recipient_address', 'recipient_phone',
+    ];
+
     protected $guarded = ['id'];
+
+    protected $hidden = self::RECEIPT_CONTACT_FIELDS;
 
     protected $casts = [
         'shipping_date' => 'date',

@@ -100,6 +100,15 @@ export type ShipmentStatusHistory = {
     created_at: string;
 };
 
+export type ShipmentContacts = {
+    sender_name: string | null;
+    sender_address: string | null;
+    sender_phone: string | null;
+    recipient_name: string | null;
+    recipient_address: string | null;
+    recipient_phone: string | null;
+};
+
 export type Shipment = {
     id: number;
     workspace_id: number;

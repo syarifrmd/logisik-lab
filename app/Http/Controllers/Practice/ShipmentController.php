@@ -5,17 +5,20 @@ namespace App\Http\Controllers\Practice;
 use App\Enums\TransactionType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Practice\CancelShipmentRequest;
+use App\Http\Requests\Practice\ShipmentContactsRequest;
 use App\Http\Requests\Practice\StoreShipmentDocumentRequest;
 use App\Http\Requests\Practice\StoreShipmentRequest;
 use App\Http\Requests\Practice\UpdateShipmentStatusRequest;
 use App\Models\Product;
 use App\Models\Shipment;
 use App\Models\StockTransaction;
+use App\Services\BarcodeService;
 use App\Services\ShipmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
@@ -145,13 +148,22 @@ class ShipmentController extends Controller
         ]);
     }
 
-    public function printReceipt(Request $request, Shipment $shipment): Response
+    public function printReceipt(Request $request, Shipment $shipment, BarcodeService $barcodeService): HttpResponse
     {
         abort_unless($shipment->workspace_id === $this->workspace($request)->id, 404);
 
         return Inertia::render('practice/shipments/print', [
-            'shipment' => $shipment->load('items'),
-        ]);
+            'shipment' => $shipment->load('items')->makeVisible(Shipment::RECEIPT_CONTACT_FIELDS),
+            'barcodeSvg' => $barcodeService->svg($shipment->shipment_number),
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function updateReceipt(ShipmentContactsRequest $request, Shipment $shipment): RedirectResponse
+    {
+        $shipment->update($request->validated());
+
+        return redirect()->route('practice.shipments.print', $shipment)
+            ->with('toast', ['type' => 'success', 'message' => 'Data resi berhasil disimpan.']);
     }
 
     /**

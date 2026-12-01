@@ -2,18 +2,12 @@
 
 namespace App\Http\Requests\Practice;
 
-use Illuminate\Foundation\Http\FormRequest;
-
-class StoreShipmentRequest extends FormRequest
+class StoreShipmentRequest extends ShipmentContactsRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     public function rules(): array
     {
         return [
+            ...parent::rules(),
             'idempotency_key' => ['required', 'string', 'max:100'],
             'shipment_type' => ['required', 'string', 'in:domestic,export,import'],
             'origin' => ['required', 'string', 'max:150'],

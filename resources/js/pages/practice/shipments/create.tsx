@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { RupiahInput } from '@/components/practice/rupiah-input';
+import { ShipmentContactsFields } from '@/components/practice/shipment-contacts-fields';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import { formatDate, formatRp, generateUuid } from '@/lib/format';
 import type { Product, StockTransaction } from '@/types';
@@ -115,6 +116,12 @@ export default function ShipmentCreate({
         shipment_type: 'domestic' as 'domestic' | 'export' | 'import',
         origin: initialTransaction?.supplier ?? '',
         destination: initialTransaction?.recipient ?? '',
+        sender_name: initialTransaction?.supplier ?? '',
+        sender_address: '',
+        sender_phone: '',
+        recipient_name: initialTransaction?.recipient ?? '',
+        recipient_address: '',
+        recipient_phone: '',
         origin_country: 'Indonesia',
         destination_country: 'Indonesia',
         incoterms: '',
@@ -510,6 +517,14 @@ export default function ShipmentCreate({
                                     />
                                 </div>
                             </div>
+
+                            <ShipmentContactsFields
+                                contacts={data}
+                                onChange={(field, value) =>
+                                    setData(field, value)
+                                }
+                                errors={errors}
+                            />
 
                             {/* Export / Import fields */}
                             {data.shipment_type !== 'domestic' && (

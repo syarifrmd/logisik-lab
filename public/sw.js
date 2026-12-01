@@ -1,4 +1,4 @@
-const CACHE_NAME = 'as-logiedu-shell-v1';
+const CACHE_NAME = 'as-logiedu-shell-v2';
 const APP_SHELL = [
     '/',
     '/images/logo.png',
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
         fetch(event.request)
             .then((response) => {
-                if (response.ok && new URL(event.request.url).origin === self.location.origin) {
+                if (response.ok && !response.headers.get('Cache-Control')?.includes('no-store') && new URL(event.request.url).origin === self.location.origin) {
                     const copy = response.clone();
                     caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
                 }

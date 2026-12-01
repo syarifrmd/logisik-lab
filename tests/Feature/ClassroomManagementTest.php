@@ -157,7 +157,10 @@ test('all five progress indicators are completed only when active practice recor
     $this->get(route('admin.classrooms.show', $classroom))->assertInertia(fn (Assert $page) => $page
         ->where('students.data.0.progress.percentage', 100));
     $this->get(route('admin.students.show', [$student, 'tab' => 'shipments']))->assertInertia(fn (Assert $page) => $page
-        ->has('records.data', 1)->where('records.data.0.shipment_number', $shipment->shipment_number)->missing('records.data.0.idempotency_key'));
+        ->has('records.data', 1)->where('records.data.0.shipment_number', $shipment->shipment_number)
+        ->missing('records.data.0.idempotency_key')
+        ->missing('records.data.0.sender_address')
+        ->missing('records.data.0.recipient_phone'));
 });
 
 test('teachers with managed classes cannot delete their account and orphan their classes', function () {
