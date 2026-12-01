@@ -188,6 +188,7 @@ export default function ProductEdit({ product, categories }: Props) {
                             value={data.photo}
                             onChange={(file) => setData('photo', file)}
                             onProcessingChange={setPreparingPhoto}
+                            preparing={preparingPhoto}
                             existingUrl={product.photo_url}
                             serverError={errors.photo}
                             disabled={processing}

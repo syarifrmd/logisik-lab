@@ -10,6 +10,7 @@ type Props = {
     value: File | null;
     onChange: (file: File | null) => void;
     onProcessingChange: (processing: boolean) => void;
+    preparing: boolean;
     existingUrl?: string | null;
     serverError?: string;
     disabled?: boolean;
@@ -19,23 +20,23 @@ export default function ProductPhotoField({
     value,
     onChange,
     onProcessingChange,
+    preparing,
     existingUrl,
     serverError,
     disabled,
 }: Props) {
     const camera = useRef<HTMLInputElement>(null);
     const gallery = useRef<HTMLInputElement>(null);
-    const operation = useRef(0);
+    const operation = useRef<AbortController | null>(null);
     const [prepared, setPrepared] = useState<PreparedProductPhoto>();
     const [preview, setPreview] = useState<string>();
-    const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string>();
     const showCutout = value !== null && value === prepared?.cutout;
-    const locked = disabled || processing;
+    const locked = disabled || preparing;
 
     useEffect(
         () => () => {
-            operation.current++;
+            operation.current?.abort();
         },
         [],
     );
@@ -51,17 +52,18 @@ export default function ProductPhotoField({
         event.currentTarget.value = '';
         if (!file) return;
 
-        const current = ++operation.current;
+        operation.current?.abort();
+        const current = new AbortController();
+        operation.current = current;
         setError(undefined);
-        setProcessing(true);
         onProcessingChange(true);
         try {
-            const result = await prepareProductPhoto(file);
-            if (operation.current !== current) return;
+            const result = await prepareProductPhoto(file, current.signal);
+            if (current.signal.aborted) return;
             setPrepared(result);
             onChange(result.cutout ?? result.original);
         } catch (problem) {
-            if (operation.current === current) {
+            if (!current.signal.aborted) {
                 setError(
                     problem instanceof Error
                         ? problem.message
@@ -69,17 +71,23 @@ export default function ProductPhotoField({
                 );
             }
         } finally {
-            if (operation.current === current) {
-                setProcessing(false);
+            if (!current.signal.aborted) {
+                operation.current = null;
                 onProcessingChange(false);
             }
         }
     }
 
+    function cancelPreparation() {
+        operation.current?.abort();
+        operation.current = null;
+        onProcessingChange(false);
+    }
+
     const previewUrl = value ? preview : existingUrl;
 
     return (
-        <div className="space-y-3" aria-busy={processing}>
+        <div className="space-y-3">
             <input
                 ref={camera}
                 type="file"
@@ -117,17 +125,33 @@ export default function ProductPhotoField({
                     <Images aria-hidden="true" /> Pilih dari galeri
                 </Button>
             </div>
-            {processing ? (
-                <p
-                    role="status"
-                    className="flex items-center gap-2 text-sm text-muted-foreground"
+            <p
+                role="status"
+                className={
+                    preparing
+                        ? 'flex items-center gap-2 text-sm text-muted-foreground'
+                        : 'sr-only'
+                }
+            >
+                {preparing && (
+                    <>
+                        <LoaderCircle
+                            aria-hidden="true"
+                            className="size-4 animate-spin motion-reduce:animate-none"
+                        />{' '}
+                        Menyiapkan foto…
+                    </>
+                )}
+            </p>
+            {preparing ? (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11"
+                    onClick={cancelPreparation}
                 >
-                    <LoaderCircle
-                        aria-hidden="true"
-                        className="size-4 animate-spin motion-reduce:animate-none"
-                    />{' '}
-                    Menyiapkan foto…
-                </p>
+                    Batalkan proses
+                </Button>
             ) : !previewUrl ? (
                 <p className="text-xs text-muted-foreground">
                     Gunakan alas polos dan sisakan jarak di sekeliling barang

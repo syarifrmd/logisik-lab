@@ -99,15 +99,18 @@ async function encode(
     source: HTMLCanvasElement,
     name: string,
     transparent: boolean,
+    signal: AbortSignal,
 ): Promise<File> {
     const mime = transparent ? 'image/webp' : 'image/jpeg';
     let canvas = source;
     let quality = 0.88;
 
     for (let attempt = 0; attempt < 6; attempt++) {
+        signal.throwIfAborted();
         const blob = await new Promise<Blob | null>((resolve) =>
             canvas.toBlob(resolve, mime, quality),
         );
+        signal.throwIfAborted();
         if (
             blob &&
             extensions[blob.type] &&
@@ -133,16 +136,18 @@ async function encode(
     throw new Error('Foto masih lebih dari 2 MB. Coba foto lain.');
 }
 
-export async function prepareProductPhoto(
-    file: File,
-): Promise<PreparedProductPhoto> {
+async function drawPhoto(file: File, signal: AbortSignal) {
+    signal.throwIfAborted();
     const url = URL.createObjectURL(file);
+    const image = new Image();
+    const releaseImage = () => image.removeAttribute('src');
+    signal.addEventListener('abort', releaseImage, { once: true });
     try {
-        const image = new Image();
         image.src = url;
         try {
             await image.decode();
         } catch {
+            signal.throwIfAborted();
             throw new Error(
                 'Foto tidak dapat dibuka. Coba pilih format JPEG, PNG, atau WebP.',
             );
@@ -152,18 +157,45 @@ export async function prepareProductPhoto(
             1,
             maxEdge / Math.max(image.naturalWidth, image.naturalHeight),
         );
-        const { canvas, context } = resize(
+        return resize(
             image,
             Math.max(1, Math.round(image.naturalWidth * scale)),
             Math.max(1, Math.round(image.naturalHeight * scale)),
         );
-        const data = context.getImageData(0, 0, canvas.width, canvas.height);
-        const alreadyTransparent = data.data.some(
-            (channel, offset) => offset % 4 === 3 && channel < 255,
-        );
-        const name = file.name.replace(/\.[^.]+$/, '') || 'foto-barang';
-        const original = await encode(canvas, name, alreadyTransparent);
+    } finally {
+        signal.removeEventListener('abort', releaseImage);
+        releaseImage();
+        URL.revokeObjectURL(url);
+    }
+}
 
+export async function prepareProductPhoto(
+    file: File,
+    signal: AbortSignal,
+): Promise<PreparedProductPhoto> {
+    const { canvas, context } = await drawPhoto(file, signal);
+    signal.throwIfAborted();
+    const name = file.name.replace(/\.[^.]+$/, '') || 'foto-barang';
+    let data: ImageData;
+    try {
+        data = context.getImageData(0, 0, canvas.width, canvas.height);
+    } catch {
+        const original = await encode(canvas, name, true, signal);
+        return { original, cutout: null, alreadyTransparent: false };
+    }
+
+    let hasAlpha = false;
+    let clearPixels = 0;
+    for (let offset = 3; offset < data.data.length; offset += 4) {
+        const alpha = data.data[offset];
+        if (alpha < 255) hasAlpha = true;
+        if (alpha < 16) clearPixels++;
+    }
+    const alreadyTransparent =
+        clearPixels >= canvas.width * canvas.height * 0.08;
+    const original = await encode(canvas, name, hasAlpha, signal);
+
+    try {
         if (
             alreadyTransparent ||
             !removeUniformBackground(data.data, canvas.width, canvas.height)
@@ -172,13 +204,15 @@ export async function prepareProductPhoto(
         }
 
         context.putImageData(data, 0, 0);
-        try {
-            const cutout = await encode(canvas, name + '-tanpa-latar', true);
-            return { original, cutout, alreadyTransparent };
-        } catch {
-            return { original, cutout: null, alreadyTransparent };
-        }
-    } finally {
-        URL.revokeObjectURL(url);
+        const cutout = await encode(
+            canvas,
+            name + '-tanpa-latar',
+            true,
+            signal,
+        );
+        return { original, cutout, alreadyTransparent };
+    } catch {
+        signal.throwIfAborted();
+        return { original, cutout: null, alreadyTransparent };
     }
 }

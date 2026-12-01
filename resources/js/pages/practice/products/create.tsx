@@ -265,6 +265,7 @@ export default function ProductCreate({ suggestedCode, categories, barcodeMode }
                             value={data.photo}
                             onChange={(file) => setData('photo', file)}
                             onProcessingChange={setPreparingPhoto}
+                            preparing={preparingPhoto}
                             serverError={errors.photo}
                             disabled={processing}
                         />

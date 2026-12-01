@@ -1,5 +1,5 @@
-import { expect, test } from 'vite-plus/test';
-import { removeUniformBackground } from './product-photo';
+import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { prepareProductPhoto, removeUniformBackground } from './product-photo';
 
 const size = 32;
 type Rgb = [number, number, number];
@@ -49,4 +49,98 @@ test('keeps a low contrast photo rather than clearing nearly the entire image', 
 
     expect(removeUniformBackground(pixels, size, size)).toBe(false);
     expect(pixels).toEqual(original);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+function mockCanvas(pixels: Uint8ClampedArray, blobs: Blob[]) {
+    class PhotoImage {
+        naturalWidth = size;
+        naturalHeight = size;
+        src = '';
+        async decode() {}
+        removeAttribute() {}
+    }
+
+    const drawImage = vi.fn();
+    const putImageData = vi.fn();
+    const toBlob = vi.fn((callback: BlobCallback) =>
+        callback(blobs.shift() ?? null),
+    );
+    const getContext = () => ({
+        drawImage,
+        putImageData,
+        getImageData: () => ({ data: pixels }),
+    });
+    vi.stubGlobal('Image', PhotoImage);
+    vi.stubGlobal('document', {
+        createElement: () => ({ width: 0, height: 0, getContext, toBlob }),
+    });
+    return { drawImage, putImageData, toBlob };
+}
+
+const png = (bytes: number) =>
+    new Blob([new Uint8Array(bytes)], { type: 'image/png' });
+const sourceFile = () =>
+    new File(['fixture'], 'barang.png', { type: 'image/png' });
+
+test('uses the actual PNG type and shrinks the image when a WebP encoder falls back to oversized PNG', async () => {
+    const pixels = image(() => product);
+    for (let x = 0; x < size; x++) {
+        for (let y = 0; y < 4; y++) pixels[(y * size + x) * 4 + 3] = 0;
+    }
+    const { drawImage, toBlob } = mockCanvas(pixels, [
+        png(2 * 1024 * 1024 + 1),
+        png(24000),
+    ]);
+
+    const result = await prepareProductPhoto(
+        sourceFile(),
+        new AbortController().signal,
+    );
+
+    expect(result.alreadyTransparent).toBe(true);
+    expect(result.cutout).toBeNull();
+    expect(result.original.name).toBe('barang.png');
+    expect(result.original.type).toBe('image/png');
+    expect(result.original.size).toBe(24000);
+    expect(toBlob.mock.calls).toHaveLength(2);
+    expect(drawImage.mock.calls[1].slice(-2)).toEqual([23, 23]);
+});
+
+test('still attempts to remove an opaque backdrop around a partly transparent item', async () => {
+    const pixels = image((x, y) =>
+        x < 8 || x > 24 || y < 8 || y > 24 ? background : product,
+    );
+    pixels[(16 * size + 16) * 4 + 3] = 128;
+    const { putImageData } = mockCanvas(pixels, [png(24000), png(15000)]);
+
+    const result = await prepareProductPhoto(
+        sourceFile(),
+        new AbortController().signal,
+    );
+
+    expect(result.alreadyTransparent).toBe(false);
+    expect(result.cutout?.size).toBe(15000);
+    expect(putImageData).toHaveBeenCalledTimes(1);
+    expect(alpha(pixels, 0, 0)).toBe(0);
+    expect(alpha(pixels, 16, 16)).toBe(128);
+});
+
+test('keeps the compressed original if applying the background mask fails', async () => {
+    const pixels = image((x, y) =>
+        x < 8 || x > 24 || y < 8 || y > 24 ? background : product,
+    );
+    const { putImageData } = mockCanvas(pixels, [png(24000)]);
+    putImageData.mockImplementation(() => {
+        throw new Error('Canvas unavailable');
+    });
+
+    const result = await prepareProductPhoto(
+        sourceFile(),
+        new AbortController().signal,
+    );
+
+    expect(result.cutout).toBeNull();
+    expect(result.original.size).toBe(24000);
 });
