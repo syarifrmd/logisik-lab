@@ -1,6 +1,7 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { Camera, ChevronLeft, Loader2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ChevronLeft, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import ProductPhotoField from '@/components/practice/product-photo-field';
 import { RupiahInput } from '@/components/practice/rupiah-input';
 import PracticeLayout from '@/layouts/practice/practice-layout';
 import type { Product } from '@/types';
@@ -41,8 +42,7 @@ export default function ProductEdit({ product, categories }: Props) {
 
     const [categoryInput, setCategoryInput] = useState(product.category);
     const [showCatList, setShowCatList] = useState(false);
-    const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-    const fileRef = useRef<HTMLInputElement>(null);
+    const [preparingPhoto, setPreparingPhoto] = useState(false);
 
     const filteredCats = categories.filter(
         (c) => c.toLowerCase().includes(categoryInput.toLowerCase()) && c !== categoryInput,
@@ -60,20 +60,9 @@ export default function ProductEdit({ product, categories }: Props) {
         setShowCatList(false);
     }
 
-    function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-        const file = e.target.files?.[0] ?? null;
-        setData('photo', file);
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (ev) => setPhotoPreview(ev.target?.result as string);
-            reader.readAsDataURL(file);
-        } else {
-            setPhotoPreview(null);
-        }
-    }
-
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
+        if (preparingPhoto || processing) return;
         post(practice.products.update.url({ product: product.id }), { forceFormData: true });
     }
 
@@ -195,32 +184,19 @@ export default function ProductEdit({ product, categories }: Props) {
                     {/* Foto */}
                     <section className="space-y-3 rounded-lg border bg-card p-4 sm:p-5">
                         <h2 className="text-base font-semibold">Ganti Foto (Opsional)</h2>
-                        <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoChange} />
-                        {photoPreview ? (
-                            <div className="relative">
-                                <img src={photoPreview} alt="Preview" className="h-40 w-full rounded-xl object-cover" />
-                                <button
-                                    type="button"
-                                    onClick={() => { setPhotoPreview(null); setData('photo', null); if (fileRef.current) fileRef.current.value = ''; }}
-                                    aria-label="Hapus foto"
-                                    className="absolute top-2 right-2 grid size-11 place-items-center rounded-lg bg-black/70 text-white"
-                                >
-                                    <X aria-hidden="true" className="size-5" />
-                                </button>
-                            </div>
-                        ) : (
-                            <button type="button" onClick={() => fileRef.current?.click()}
-                                className="flex h-24 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors">
-                                <Camera aria-hidden="true" className="size-4 shrink-0" />
-                                Pilih foto baru
-                            </button>
-                        )}
-                        {errors.photo && <p className="text-xs text-destructive">{errors.photo}</p>}
+                        <ProductPhotoField
+                            value={data.photo}
+                            onChange={(file) => setData('photo', file)}
+                            onProcessingChange={setPreparingPhoto}
+                            existingUrl={product.photo_url}
+                            serverError={errors.photo}
+                            disabled={processing}
+                        />
                     </section>
 
                     <button
                         type="submit"
-                        disabled={processing}
+                        disabled={processing || preparingPhoto}
                         className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-base font-semibold text-primary-foreground disabled:opacity-60"
                     >
                         {processing && <Loader2 className="h-4 w-4 animate-spin" />}
