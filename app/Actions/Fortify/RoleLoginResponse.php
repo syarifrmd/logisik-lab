@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify;
 
+use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -14,7 +15,10 @@ class RoleLoginResponse implements LoginResponse
         }
 
         $user = $request->user();
-        if ($user->isSuperadmin()) {
+        $intended = $request->session()->get('url.intended');
+        $intendedPath = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
+        $teachersPath = route('superadmin.teachers.index', absolute: false);
+        if ($user->isSuperadmin() || (is_string($intendedPath) && Str::is([$teachersPath, $teachersPath.'/*'], rtrim($intendedPath, '/')))) {
             $request->session()->forget('url.intended');
         }
 

@@ -41,7 +41,7 @@ export function UserMenuContent({ user }: Props) {
                         onClick={cleanup}
                     >
                         <Settings className="mr-2" />
-                        Profil Siswa
+                        Pengaturan profil
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuGroup>

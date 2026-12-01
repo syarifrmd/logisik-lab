@@ -14,10 +14,14 @@ class TeacherSeeder extends Seeder
     public function run(): void
     {
         $teacher = User::firstOrNew(['email' => 'guru@gmail.com']);
+        if ($teacher->isSuperadmin()) {
+            return;
+        }
+
         $teacher->name = 'Guru';
         $teacher->password = 'password';
         $teacher->role = UserRole::Admin;
-        $teacher->email_verified_at = now();
+        $teacher->setAttribute('email_verified_at', now());
         $teacher->save();
     }
 }

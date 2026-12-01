@@ -3,7 +3,10 @@
 use App\Enums\UserRole;
 use App\Models\Classroom;
 use App\Models\User;
+use Database\Seeders\TeacherSeeder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
@@ -17,6 +20,13 @@ test('teachers and students cannot access account management', function (): void
     $this->actingAs(User::factory()->create())->post(route('superadmin.teachers.store'), [])->assertForbidden();
 });
 
+test('teachers redirected to login from the superadmin area land in their own portal', function (): void {
+    $teacher = User::factory()->admin()->create();
+    $this->get(route('superadmin.teachers.index'))->assertRedirect(route('login'));
+    $this->post(route('login.store'), ['email' => $teacher->email, 'password' => 'password'])
+        ->assertRedirect(route('admin.dashboard', absolute: false));
+});
+
 test('superadmins use the shared login and only see teacher accounts', function (): void {
     $superadmin = User::factory()->superadmin()->create();
     $teacher = User::factory()->admin()->create(['name' => 'Guru Praktik']);
@@ -28,16 +38,19 @@ test('superadmins use the shared login and only see teacher accounts', function 
         'password' => 'password',
     ])->assertRedirect(route('superadmin.teachers.index', absolute: false));
     $this->get(route('superadmin.teachers.index', ['search' => 'Praktik']))
-        ->assertOk()->assertInertia(fn (Assert $page) => $page
-        ->component('superadmin/teachers')
-        ->has('teachers.data', 1)
-        ->where('teachers.data.0.id', $teacher->id)
-        ->where('teachers.data.0.teaching_classrooms_count', 1)
-        ->where('teachers.data.0.suspended_at', null)
-        ->missing('teachers.data.0.password'));
+        ->assertOk()->assertViewHas('page', fn (array $page): bool => $page['encryptHistory'] === true)
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('superadmin/teachers')
+            ->has('teachers.data', 1)
+            ->where('teachers.data.0.id', $teacher->id)
+            ->where('teachers.data.0.teaching_classrooms_count', 1)
+            ->where('teachers.data.0.suspended_at', null)
+            ->missing('teachers.data.0.password'));
     $this->get(route('admin.dashboard'))->assertForbidden();
+    $this->get(route('superadmin.teachers.index', ['search' => ['invalid'], 'status' => ['invalid']]))->assertOk();
     $this->get(route('practice.home'))->assertRedirect(route('superadmin.teachers.index'));
     $this->delete(route('profile.reset-progress'), ['password' => 'password'])->assertForbidden();
+    $this->post(route('logout'))->assertSessionHas('inertia.clear_history', true);
 });
 
 test('superadmins create and edit teacher accounts without changing account roles', function (): void {
@@ -106,7 +119,9 @@ test('changing a teacher password invalidates active sessions and old credential
         'password_confirmation' => 'PassBaruGuru2026!',
     ])->assertRedirect()->assertSessionHasNoErrors();
     expect(Password::tokenExists($teacher, $oldResetToken))->toBeFalse();
-    $this->actingAs($teacher->fresh())->withSession(['teacher_access_version' => 0])->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    $this->actingAs($teacher->fresh())->withSession(['teacher_access_version' => 0])
+        ->patch(route('profile.update'), [], ['X-Inertia' => 'true'])
+        ->assertStatus(303)->assertRedirect(route('login'));
     $this->post(route('login.store'), ['email' => $teacher->email, 'password' => 'password'])->assertSessionHasErrors('email');
     $this->post(route('login.store'), ['email' => $teacher->email, 'password' => 'PassBaruGuru2026!'])->assertRedirect(route('admin.dashboard', absolute: false));
 });
@@ -114,10 +129,43 @@ test('changing a teacher password invalidates active sessions and old credential
 test('the console creates a unique superadmin and does not convert existing accounts', function (): void {
     $teacher = User::factory()->admin()->create();
     $this->artisan('app:make-superadmin', ['email' => $teacher->email])->assertFailed();
-    $this->artisan('app:make-superadmin', ['email' => 'organizer@example.test'])->assertSuccessful();
-    $superadmin = User::where('email', 'organizer@example.test')->sole();
+    $this->artisan('app:make-superadmin', ['email' => 'guru@gmail.com', '--generate-password' => true])->assertSuccessful();
+    $superadmin = User::where('email', 'guru@gmail.com')->sole();
     $this->artisan('app:make-teacher', ['email' => $superadmin->email])->assertFailed();
+    $this->seed(TeacherSeeder::class);
 
     expect($teacher->fresh()->role)->toBe(UserRole::Admin)
-        ->and($superadmin->fresh()->role)->toBe(UserRole::Superadmin);
+        ->and($superadmin->fresh()->role)->toBe(UserRole::Superadmin)
+        ->and($superadmin->fresh()->password)->toBe($superadmin->password);
+});
+
+test('separately issued browser sessions and remember cookies are revoked for a suspended teacher', function (): void {
+    $operator = User::factory()->superadmin()->create();
+    $teacher = User::factory()->admin()->create();
+    $sessionKey = config('session.cookie');
+    $rememberKey = Auth::guard('web')->getRecallerName();
+    $credentials = ['email' => $teacher->email, 'password' => 'password'];
+    $login = $this->post(route('login.store'), [...$credentials, 'remember' => true])->assertRedirect();
+    $firstSession = $login->getCookie($sessionKey)->getValue();
+    $rememberedSession = $login->getCookie($rememberKey)->getValue();
+
+    Auth::forgetGuards();
+    $secondSession = $this->withCookie($sessionKey, Str::random(40))
+        ->post(route('login.store'), $credentials)->assertRedirect()->getCookie($sessionKey)->getValue();
+    expect($firstSession)->not->toBe($secondSession);
+
+    $accessUrl = route('superadmin.teachers.access', $teacher);
+    $this->withCookie($sessionKey, Str::random(40))->actingAs($operator)->patch($accessUrl, ['suspended' => true])->assertRedirect();
+    Auth::forgetGuards();
+    $this->withCookie($sessionKey, $firstSession)->get(route('admin.dashboard'))
+        ->assertStatus(303)->assertRedirect(route('login'))->assertSessionHas('inertia.clear_history', true);
+
+    $this->withCookie($sessionKey, Str::random(40))->actingAs($operator)->patch($accessUrl, ['suspended' => false])->assertRedirect();
+    Auth::forgetGuards();
+    $this->withCookie($sessionKey, $secondSession)->get(route('admin.dashboard'))->assertStatus(303)->assertRedirect(route('login'));
+
+    Auth::forgetGuards();
+    $this->withCookie($sessionKey, Str::random(40))->withCookie($rememberKey, $rememberedSession)
+        ->get(route('admin.dashboard'))->assertRedirect(route('login'));
+    $this->assertGuest();
 });

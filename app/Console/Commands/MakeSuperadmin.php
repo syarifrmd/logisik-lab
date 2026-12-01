@@ -7,12 +7,14 @@ use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 
-#[Signature('app:make-superadmin {email : Email akun Superadmin baru} {--name=Superadmin : Nama akun}')]
-#[Description('Buat akun Superadmin baru dengan kata sandi acak')]
+#[Signature('app:make-superadmin {email : Email akun Superadmin baru} {--name=Superadmin : Nama akun} {--generate-password : Buat dan tampilkan kata sandi acak sekali}')]
+#[Description('Buat akun Superadmin baru')]
 class MakeSuperadmin extends Command
 {
     public function handle(): int
@@ -37,14 +39,29 @@ class MakeSuperadmin extends Command
             return self::FAILURE;
         }
 
-        $password = Str::password(24);
-        $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
-        $user->role = UserRole::Superadmin;
-        $user->save();
-        Password::broker()->deleteToken($user);
+        $generatePassword = $this->option('generate-password') === true;
+        $password = $generatePassword ? Str::password(24) : $this->secret('Kata sandi awal');
+        $confirmation = $generatePassword ? $password : $this->secret('Ulangi kata sandi');
+        $validator = Validator::make(['password' => $password, 'password_confirmation' => $confirmation], [
+            'password' => ['required', 'string', PasswordRule::default(), 'confirmed'],
+        ]);
+        if ($validator->fails()) {
+            $this->error($validator->errors()->first());
+
+            return self::FAILURE;
+        }
+
+        DB::transaction(function () use ($name, $email, $password): void {
+            $user = new User(['name' => $name, 'email' => $email, 'password' => $password]);
+            $user->role = UserRole::Superadmin;
+            $user->save();
+            Password::broker()->deleteToken($user);
+        });
 
         $this->info('Akun Superadmin dibuat untuk '.$email);
-        $this->line('Kata sandi awal: '.$password);
+        if ($generatePassword) {
+            $this->line('Kata sandi awal: '.$password);
+        }
 
         return self::SUCCESS;
     }

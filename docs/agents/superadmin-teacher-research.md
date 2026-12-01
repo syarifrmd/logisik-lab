@@ -1,5 +1,7 @@
 # Riset pengelolaan akun guru oleh Superadmin
 
+Implementasi memakai login yang sama untuk ketiga peran. Superadmin mengelola nama, email, kata sandi dan status akses guru dari **Kelola guru**. Perintah `app:make-superadmin` meminta kata sandi secara tersembunyi. Opsi `--generate-password` membuat kata sandi acak dan menampilkannya sekali. [Pembuatan akun Superadmin](../../app/Console/Commands/MakeSuperadmin.php) · [Pengelolaan guru](../../app/Http/Controllers/Superadmin/TeacherController.php)
+
 ## Peran dan batas akses
 
 - Tambahkan peran `superadmin` pada model `User` dan gunakan guard `web` yang sudah ada. Nilai `admin` pada akun lama tetap berarti guru. Portal `/admin` memeriksa `isAdmin()` dan membatasi operasi kelas berdasarkan pemilik. Lindungi portal Superadmin dengan `auth` dan pemeriksaan eksplisit `superadmin`. Batasi kueri daftar dan pencarian setiap target perubahan ke akun berperan `admin` agar ID siswa atau Superadmin tidak dapat dipakai untuk mengubah akun tersebut. [Model pengguna](../../app/Models/User.php) · [Enum peran](../../app/Enums/UserRole.php) · [Rute aplikasi](../../routes/web.php) · [Middleware guru](../../app/Http/Middleware/EnsureTeacher.php) · [Otorisasi Laravel](https://laravel.com/framework/docs/13.x/authorization#via-middleware)

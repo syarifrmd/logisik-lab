@@ -17,8 +17,9 @@ class TeacherController extends Controller
 {
     public function index(Request $request): Response
     {
-        $search = $request->string('search')->trim()->toString();
-        $status = match ($request->string('status')->toString()) {
+        $searchInput = $request->query('search');
+        $search = is_string($searchInput) ? mb_substr(trim($searchInput), 0, 255) : '';
+        $status = match ($request->query('status')) {
             'active' => 'active',
             'suspended' => 'suspended',
             default => '',

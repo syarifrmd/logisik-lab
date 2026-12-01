@@ -1,6 +1,6 @@
-const CACHE_NAME = 'as-logiedu-shell-v3';
+const CACHE_NAME = 'as-logiedu-shell-v4';
 const APP_SHELL = [
-    '/',
+    new Request(new URL('/', self.location.origin), { credentials: 'omit' }),
     '/images/logo.png',
     '/manifest.webmanifest',
 ];
@@ -26,20 +26,30 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-    if (event.request.method !== 'GET') {
+    const { request } = event;
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || url.origin !== self.location.origin) {
         return;
     }
 
+    const isPublicAsset = url.pathname.startsWith('/build/')
+        || url.pathname.startsWith('/images/')
+        || url.pathname === '/manifest.webmanifest';
+
     event.respondWith(
-        fetch(event.request)
+        fetch(request)
             .then((response) => {
-                if (response.ok && !response.headers.get('Cache-Control')?.includes('no-store') && new URL(event.request.url).origin === self.location.origin) {
+                if (isPublicAsset && response.ok && !response.redirected && !response.headers.get('Cache-Control')?.includes('no-store')) {
                     const copy = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
                 }
 
                 return response;
             })
-            .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/'))),
+            .catch(async () => {
+                const cache = await caches.open(CACHE_NAME);
+                const cached = isPublicAsset ? await cache.match(request) : await cache.match('/');
+                return (isPublicAsset || request.mode === 'navigate') && cached ? cached : Response.error();
+            }),
     );
 });
