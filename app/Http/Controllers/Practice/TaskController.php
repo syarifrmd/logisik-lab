@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Practice;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\ClassroomTask;
 use App\Models\User;
@@ -36,12 +37,17 @@ class TaskController extends Controller
         abort_unless($task->published_at !== null && $student->classroom_id === $task->classroom_id, 404);
         $data = $request->validate([
             'note' => ['required', 'string', 'max:2000'],
+            'attempt' => ['required', 'integer', 'min:0'],
         ], attributes: ['note' => 'catatan hasil']);
 
         DB::transaction(function () use ($task, $student, $data): void {
             $task = ClassroomTask::whereNotNull('published_at')->lockForUpdate()->findOrFail($task->id);
-            User::where('classroom_id', $task->classroom_id)->lockForUpdate()->findOrFail($student->id);
+            User::where('classroom_id', $task->classroom_id)->where('role', UserRole::Student)->lockForUpdate()->findOrFail($student->id);
             $submission = $task->submissions()->where('student_id', $student->id)->lockForUpdate()->first();
+            $currentAttempt = $submission->attempt ?? 0;
+            if ($currentAttempt !== (int) $data['attempt']) {
+                throw ValidationException::withMessages(['submission' => 'Pengumpulan sudah berubah. Muat ulang tugas sebelum mengirim.']);
+            }
             if ($submission !== null && $submission->status !== 'revision') {
                 throw ValidationException::withMessages(['submission' => 'Tugas ini sudah dikumpulkan.']);
             }
@@ -50,7 +56,7 @@ class TaskController extends Controller
                 'note' => $data['note'],
                 'status' => 'submitted',
                 'feedback' => null,
-                'attempt' => ($submission->attempt ?? 0) + 1,
+                'attempt' => $currentAttempt + 1,
                 'submitted_at' => now(),
             ]);
         }, 3);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\SaveClassroomTaskRequest;
 use App\Models\Classroom;
 use App\Models\ClassroomTask;
 use App\Models\TaskSubmission;
@@ -32,10 +33,9 @@ class ClassroomTaskController extends Controller
         ]);
     }
 
-    public function store(Request $request, Classroom $classroom): RedirectResponse
+    public function store(SaveClassroomTaskRequest $request, Classroom $classroom): RedirectResponse
     {
-        $this->authorizeClassroom($request, $classroom);
-        $classroom->tasks()->create($this->validatedTask($request));
+        $classroom->tasks()->create($request->validated());
 
         return to_route('admin.classrooms.tasks.index', $classroom)
             ->with('toast', ['type' => 'success', 'message' => 'Draf tugas tersimpan.']);
@@ -55,15 +55,17 @@ class ClassroomTaskController extends Controller
         ]);
     }
 
-    public function update(Request $request, Classroom $classroom, ClassroomTask $task): RedirectResponse
+    public function update(SaveClassroomTaskRequest $request, Classroom $classroom, ClassroomTask $task): RedirectResponse
     {
-        $this->authorizeClassroom($request, $classroom);
-        $data = $this->validatedTask($request);
+        $data = $request->validated();
 
-        $updated = $classroom->tasks()->whereKey($task->id)->whereNull('published_at')->update($data);
-        if ($updated === 0 && $classroom->tasks()->whereKey($task->id)->whereNotNull('published_at')->exists()) {
-            throw ValidationException::withMessages(['task' => 'Tugas yang sudah terbit tidak dapat diubah.']);
-        }
+        DB::transaction(function () use ($classroom, $task, $data): void {
+            $task = $classroom->tasks()->lockForUpdate()->findOrFail($task->id);
+            if ($task->published_at !== null) {
+                throw ValidationException::withMessages(['task' => 'Tugas yang sudah terbit tidak dapat diubah.']);
+            }
+            $task->update($data);
+        }, 3);
 
         return back()->with('toast', ['type' => 'success', 'message' => 'Draf tugas diperbarui.']);
     }
@@ -111,16 +113,5 @@ class ClassroomTaskController extends Controller
     private function authorizeClassroom(Request $request, Classroom $classroom): void
     {
         abort_unless($classroom->teacher_id === $request->user()?->id, 404);
-    }
-
-    /** @return array<string, mixed> */
-    private function validatedTask(Request $request): array
-    {
-        return $request->validate([
-            'title' => ['required', 'string', 'max:120'],
-            'instructions' => ['required', 'string', 'max:4000'],
-            'module' => ['required', Rule::in(ClassroomTask::MODULES)],
-            'due_date' => ['nullable', 'date_format:Y-m-d'],
-        ], attributes: ['title' => 'judul', 'instructions' => 'instruksi', 'module' => 'modul', 'due_date' => 'tenggat']);
     }
 }

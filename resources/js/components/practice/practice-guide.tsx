@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { BookOpen, ClipboardList } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -39,11 +39,15 @@ export default function PracticeGuide() {
     } = usePage();
     const storageKey = 'as-logiedu:practice-guide:v1:' + auth.user.id;
     const [open, setOpen] = useState(false);
+    const openedAutomatically = useRef(false);
 
     useEffect(() => {
         if (component !== 'practice/home') return;
         try {
-            if (!localStorage.getItem(storageKey)) setOpen(true);
+            if (!localStorage.getItem(storageKey)) {
+                openedAutomatically.current = true;
+                setOpen(true);
+            }
         } catch {
             // The guide remains available from its button if storage is blocked.
         }
@@ -68,7 +72,17 @@ export default function PracticeGuide() {
                     </Button>
                 </DialogTrigger>
             </div>
-            <DialogContent>
+            <DialogContent
+                onCloseAutoFocus={(event) => {
+                    if (!openedAutomatically.current) return;
+                    openedAutomatically.current = false;
+                    const main = document.querySelector('main');
+                    if (main) {
+                        event.preventDefault();
+                        main.focus({ preventScroll: true });
+                    }
+                }}
+            >
                 <DialogHeader>
                     <DialogTitle>Panduan ruang praktik</DialogTitle>
                     <DialogDescription>

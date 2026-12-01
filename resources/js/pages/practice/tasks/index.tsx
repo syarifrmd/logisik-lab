@@ -24,7 +24,7 @@ function TaskItem({ task }: { task: StudentTask }) {
     const canSubmit = !submission || submission.status === 'revision';
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [submitError, setSubmitError] = useState<string>();
-    const form = useForm({ note: submission?.note ?? '' });
+    const form = useForm({ note: submission?.note ?? '', attempt: 0 });
     const module = taskModules[task.module];
 
     return (
@@ -67,6 +67,10 @@ function TaskItem({ task }: { task: StudentTask }) {
                                 type="button"
                                 onClick={() => {
                                     setSubmitError(undefined);
+                                    form.setData(
+                                        'attempt',
+                                        submission?.attempt ?? 0,
+                                    );
                                     setConfirmOpen(true);
                                 }}
                             >
@@ -107,7 +111,11 @@ function TaskItem({ task }: { task: StudentTask }) {
                     form.post(submit.url(task.id), {
                         preserveScroll: true,
                         onError: (errors) =>
-                            setSubmitError(errors.note ?? errors.submission),
+                            setSubmitError(
+                                errors.note ??
+                                    errors.submission ??
+                                    errors.attempt,
+                            ),
                         onSuccess: () => setConfirmOpen(false),
                     })
                 }

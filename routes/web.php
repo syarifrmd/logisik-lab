@@ -29,7 +29,7 @@ Route::middleware(['auth', 'teacher'])->prefix('admin')->name('admin.')->group(f
     Route::post('kelas/{classroom}/siswa', [StudentController::class, 'store'])->name('classrooms.students.store');
     Route::get('siswa/{student}', [StudentController::class, 'show'])->name('students.show');
 
-    Route::prefix('kelas/{classroom}/tugas')->name('classrooms.tasks.')->scopeBindings()->group(function (): void {
+    Route::prefix('kelas/{classroom}/tugas')->name('classrooms.tasks.')->scopeBindings()->middleware('cache.headers:private;no_store')->group(function (): void {
         Route::get('/', [ClassroomTaskController::class, 'index'])->name('index');
         Route::post('/', [ClassroomTaskController::class, 'store'])->name('store');
         Route::get('{task}', [ClassroomTaskController::class, 'show'])->name('show');
@@ -43,7 +43,7 @@ Route::middleware(['auth', 'workspace'])->prefix('praktik')->name('practice.')->
     // Beranda
     Route::get('/', [HomeController::class, 'index'])->name('home');
     Route::post('kelas', [ClassroomEnrollmentController::class, 'store'])->name('classroom.join');
-    Route::get('tugas', [TaskController::class, 'index'])->name('tasks.index');
+    Route::get('tugas', [TaskController::class, 'index'])->middleware('cache.headers:private;no_store')->name('tasks.index');
     Route::post('tugas/{task}/kumpulkan', [TaskController::class, 'submit'])->name('tasks.submit');
 
     // Data Barang
