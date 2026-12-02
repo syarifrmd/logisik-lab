@@ -84,7 +84,7 @@ class Product extends Model
             ? null
             : route('practice.products.photo', [
                 'product' => $this,
-                'v' => hash('sha256', $this->photo_path),
+                'version' => hash('sha256', $this->photo_path),
             ]);
     }
 

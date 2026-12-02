@@ -128,6 +128,7 @@ test('replacing a product photo gives the browser a new URL for the new file', f
         ->assertHeaderContains('Cache-Control', 'no-store');
     expect($this->get(route('practice.products.edit', $product))->inertiaProps('product.photo_url'))->toBe($newPhotoUrl);
     expect($this->get(route('practice.products.index'))->inertiaProps('products.data.0.photo_url'))->toBe($newPhotoUrl);
+    $this->actingAs(User::factory()->create())->get($newPhotoUrl)->assertNotFound();
 });
 
 test('user can archive and reactivate a product', function () {
