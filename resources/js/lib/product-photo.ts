@@ -12,6 +12,29 @@ export type PreparedProductPhoto = {
     alreadyTransparent: boolean;
 };
 
+export function applyForegroundMask(
+    pixels: Uint8ClampedArray,
+    mask: Float32Array,
+): boolean {
+    if (mask.length * 4 !== pixels.length) return false;
+
+    let hasForeground = false;
+    let hasBackground = false;
+    for (const confidence of mask) {
+        if (!Number.isFinite(confidence)) return false;
+        if (confidence >= 0.5) hasForeground = true;
+        else hasBackground = true;
+    }
+    if (!hasForeground || !hasBackground) return false;
+
+    for (let index = 0; index < mask.length; index++) {
+        const alpha = index * 4 + 3;
+        pixels[alpha] *= Math.min(1, Math.max(0, mask[index]));
+    }
+
+    return true;
+}
+
 export function removeUniformBackground(
     pixels: Uint8ClampedArray,
     width: number,
@@ -215,4 +238,25 @@ export async function prepareProductPhoto(
         signal.throwIfAborted();
         return { original, cutout: null, alreadyTransparent };
     }
+}
+
+export async function cutOutProductPhoto(
+    original: File,
+    point: { x: number; y: number },
+    signal: AbortSignal,
+): Promise<File> {
+    const { canvas, context } = await drawPhoto(original, signal);
+    const { segmentProductPhoto } = await import('./product-photo-segmenter');
+    const mask = await segmentProductPhoto(canvas, point, signal);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+
+    if (!applyForegroundMask(pixels.data, mask)) {
+        throw new Error(
+            'Barang belum terpisah dari latar. Coba pilih bagian lain pada barang.',
+        );
+    }
+
+    context.putImageData(pixels, 0, 0);
+    const name = original.name.replace(/\.[^.]+$/, '') || 'foto-barang';
+    return encode(canvas, name + '-tanpa-latar', true, signal);
 }

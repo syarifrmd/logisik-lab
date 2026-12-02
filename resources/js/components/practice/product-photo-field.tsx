@@ -1,9 +1,9 @@
-import { Camera, Images, LoaderCircle } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import { Camera, Images, LoaderCircle, ScanLine } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { prepareProductPhoto } from '@/lib/product-photo';
+import { cutOutProductPhoto, prepareProductPhoto } from '@/lib/product-photo';
 import type { PreparedProductPhoto } from '@/lib/product-photo';
 
 type Props = {
@@ -14,6 +14,14 @@ type Props = {
     existingUrl?: string | null;
     serverError?: string;
     disabled?: boolean;
+};
+
+const center = { x: 0.5, y: 0.5 };
+const pointSteps: Record<string, [number, number]> = {
+    ArrowLeft: [-0.05, 0],
+    ArrowRight: [0.05, 0],
+    ArrowUp: [0, -0.05],
+    ArrowDown: [0, 0.05],
 };
 
 export default function ProductPhotoField({
@@ -27,12 +35,22 @@ export default function ProductPhotoField({
 }: Props) {
     const camera = useRef<HTMLInputElement>(null);
     const gallery = useRef<HTMLInputElement>(null);
+    const selectionTarget = useRef<HTMLButtonElement>(null);
+    const selectionHint = useId();
     const operation = useRef<AbortController | null>(null);
     const [prepared, setPrepared] = useState<PreparedProductPhoto>();
-    const [preview, setPreview] = useState<string>();
+    const [preview, setPreview] = useState<{ file: File; url: string }>();
     const [error, setError] = useState<string>();
+    const [selecting, setSelecting] = useState(false);
+    const [point, setPoint] = useState(center);
     const showCutout = value !== null && value === prepared?.cutout;
     const locked = disabled || preparing;
+    const previewFile = selecting ? prepared?.original : value;
+    const previewUrl = previewFile
+        ? preview?.file === previewFile
+            ? preview.url
+            : undefined
+        : existingUrl;
 
     useEffect(
         () => () => {
@@ -41,11 +59,14 @@ export default function ProductPhotoField({
         [],
     );
     useEffect(() => {
-        if (!value) return;
-        const url = URL.createObjectURL(value);
-        setPreview(url);
+        if (!previewFile) return;
+        const url = URL.createObjectURL(previewFile);
+        setPreview({ file: previewFile, url });
         return () => URL.revokeObjectURL(url);
-    }, [value]);
+    }, [previewFile]);
+    useEffect(() => {
+        if (selecting && previewUrl) selectionTarget.current?.focus();
+    }, [selecting, previewUrl]);
 
     async function selectPhoto(event: ChangeEvent<HTMLInputElement>) {
         const file = event.currentTarget.files?.[0];
@@ -55,6 +76,7 @@ export default function ProductPhotoField({
         operation.current?.abort();
         const current = new AbortController();
         operation.current = current;
+        setSelecting(false);
         setError(undefined);
         onProcessingChange(true);
         try {
@@ -84,7 +106,75 @@ export default function ProductPhotoField({
         onProcessingChange(false);
     }
 
-    const previewUrl = value ? preview : existingUrl;
+    function startSelection() {
+        setError(undefined);
+        setPoint(center);
+        setSelecting(true);
+    }
+
+    function moveSelection(event: KeyboardEvent<HTMLButtonElement>) {
+        const step = pointSteps[event.key];
+        if (!step) return;
+        event.preventDefault();
+        setPoint(({ x, y }) => ({
+            x: Math.max(0.01, Math.min(0.99, x + step[0])),
+            y: Math.max(0.01, Math.min(0.99, y + step[1])),
+        }));
+    }
+
+    async function selectItem(event: MouseEvent<HTMLButtonElement>) {
+        if (!prepared || locked || operation.current) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const selectedPoint = event.detail
+            ? {
+                  x: Math.max(
+                      0,
+                      Math.min(1, (event.clientX - bounds.left) / bounds.width),
+                  ),
+                  y: Math.max(
+                      0,
+                      Math.min(1, (event.clientY - bounds.top) / bounds.height),
+                  ),
+              }
+            : point;
+
+        const current = new AbortController();
+        operation.current = current;
+        setError(undefined);
+        onProcessingChange(true);
+
+        try {
+            const cutout = await cutOutProductPhoto(
+                prepared.original,
+                selectedPoint,
+                current.signal,
+            );
+            if (current.signal.aborted) return;
+            setPrepared({ ...prepared, cutout });
+            setSelecting(false);
+            onChange(cutout);
+        } catch {
+            if (!current.signal.aborted) {
+                setError(
+                    'Latar belum bisa dihapus. Coba pilih barang lagi atau pakai latar asli.',
+                );
+            }
+        } finally {
+            if (!current.signal.aborted) {
+                operation.current = null;
+                onProcessingChange(false);
+                selectionTarget.current?.focus();
+            }
+        }
+    }
+
+    function useOriginal() {
+        if (!prepared) return;
+        if (preparing) cancelPreparation();
+        setSelecting(false);
+        setError(undefined);
+        onChange(prepared.original);
+    }
 
     return (
         <div className="space-y-3">
@@ -139,11 +229,13 @@ export default function ProductPhotoField({
                             aria-hidden="true"
                             className="size-4 animate-spin motion-reduce:animate-none"
                         />{' '}
-                        Menyiapkan foto…
+                        {selecting
+                            ? 'Memuat alat dan memisahkan barang…'
+                            : 'Menyiapkan foto…'}
                     </>
                 )}
             </p>
-            {preparing ? (
+            {preparing && !selecting ? (
                 <Button
                     type="button"
                     variant="ghost"
@@ -152,76 +244,143 @@ export default function ProductPhotoField({
                 >
                     Batalkan proses
                 </Button>
-            ) : !previewUrl ? (
-                <p className="text-xs text-muted-foreground">
-                    Gunakan alas polos dan sisakan jarak di sekeliling barang
-                    agar latar bisa dihapus.
-                </p>
             ) : null}
             {previewUrl && (
                 <figure className="space-y-2">
                     <div className="grid min-h-32 place-items-center rounded-lg border bg-muted/50 p-2">
-                        <img
-                            src={previewUrl}
-                            alt={
-                                value
-                                    ? 'Pratinjau foto barang'
-                                    : 'Foto barang saat ini'
-                            }
-                            className="max-h-56 max-w-full rounded-sm object-contain"
-                        />
+                        {selecting ? (
+                            <button
+                                ref={selectionTarget}
+                                type="button"
+                                aria-label="Pilih titik pada barang"
+                                aria-describedby={selectionHint}
+                                aria-disabled={locked}
+                                className="group relative block max-w-full cursor-crosshair rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:cursor-wait"
+                                onClick={selectItem}
+                                onKeyDown={moveSelection}
+                            >
+                                <img
+                                    src={previewUrl}
+                                    alt=""
+                                    className="block max-h-72 max-w-full rounded-sm"
+                                />
+                                <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute hidden size-5 -translate-1/2 rounded-full border-2 border-white ring-2 ring-black group-focus-visible:block"
+                                    style={{
+                                        left: point.x * 100 + '%',
+                                        top: point.y * 100 + '%',
+                                    }}
+                                />
+                            </button>
+                        ) : (
+                            <img
+                                src={previewUrl}
+                                alt={
+                                    value
+                                        ? 'Pratinjau foto barang'
+                                        : 'Foto barang saat ini'
+                                }
+                                className="max-h-56 max-w-full rounded-sm object-contain"
+                            />
+                        )}
                     </div>
-                    {value && prepared && (
+                    {selecting ? (
                         <figcaption
-                            className="text-xs text-muted-foreground"
-                            role="status"
+                            id={selectionHint}
+                            className="text-sm text-muted-foreground"
                         >
-                            {Math.ceil(value.size / 1024).toLocaleString(
-                                'id-ID',
-                            )}{' '}
-                            KB
-                            {' / '}
-                            {showCutout || prepared.alreadyTransparent
-                                ? 'Latar transparan'
-                                : prepared.cutout
-                                  ? 'Latar asli'
-                                  : 'Latar tidak terdeteksi sebagai alas polos'}
+                            Ketuk barang yang ingin dipertahankan.
+                            <span className="sr-only">
+                                {' '}
+                                Gunakan tombol panah untuk menggeser titik, lalu
+                                Enter untuk memilih.
+                            </span>
                         </figcaption>
+                    ) : (
+                        value &&
+                        prepared && (
+                            <figcaption
+                                className="text-xs text-muted-foreground"
+                                role="status"
+                            >
+                                {Math.ceil(value.size / 1024).toLocaleString(
+                                    'id-ID',
+                                )}{' '}
+                                KB
+                                {' / '}
+                                {showCutout || prepared.alreadyTransparent
+                                    ? 'Latar transparan'
+                                    : 'Latar asli'}
+                            </figcaption>
+                        )
                     )}
                 </figure>
             )}
             {value && prepared && (
                 <div className="flex flex-wrap gap-2">
-                    {prepared.cutout && (
+                    {selecting ? (
                         <Button
                             type="button"
                             variant="outline"
                             className="min-h-11"
-                            disabled={locked}
-                            onClick={() =>
-                                onChange(
-                                    showCutout
-                                        ? prepared.original
-                                        : prepared.cutout,
-                                )
-                            }
+                            disabled={disabled}
+                            onClick={useOriginal}
                         >
-                            {showCutout ? 'Pakai latar asli' : 'Hapus latar'}
+                            Pakai latar asli
                         </Button>
+                    ) : (
+                        <>
+                            {!prepared.alreadyTransparent && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="min-h-11"
+                                    disabled={locked}
+                                    onClick={startSelection}
+                                >
+                                    <ScanLine aria-hidden="true" />
+                                    {prepared.cutout
+                                        ? 'Pilih ulang barang'
+                                        : 'Pilih barang untuk hapus latar'}
+                                </Button>
+                            )}
+                            {prepared.cutout && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="min-h-11"
+                                    disabled={locked}
+                                    onClick={() =>
+                                        onChange(
+                                            showCutout
+                                                ? prepared.original
+                                                : prepared.cutout,
+                                        )
+                                    }
+                                >
+                                    {showCutout
+                                        ? 'Pakai latar asli'
+                                        : 'Hapus latar'}
+                                </Button>
+                            )}
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                className="min-h-11"
+                                disabled={locked}
+                                onClick={() => {
+                                    onChange(null);
+                                    setPrepared(undefined);
+                                    setError(undefined);
+                                }}
+                            >
+                                {existingUrl
+                                    ? 'Batalkan penggantian'
+                                    : 'Lepas foto'}
+                            </Button>
+                        </>
                     )}
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        className="min-h-11"
-                        disabled={locked}
-                        onClick={() => {
-                            onChange(null);
-                            setPrepared(undefined);
-                            setError(undefined);
-                        }}
-                    >
-                        {existingUrl ? 'Batalkan penggantian' : 'Lepas foto'}
-                    </Button>
                 </div>
             )}
             <InputError role="alert" message={error ?? serverError} />

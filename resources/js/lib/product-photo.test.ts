@@ -1,5 +1,9 @@
 import { afterEach, expect, test, vi } from 'vite-plus/test';
-import { prepareProductPhoto, removeUniformBackground } from './product-photo';
+import {
+    applyForegroundMask,
+    prepareProductPhoto,
+    removeUniformBackground,
+} from './product-photo';
 
 const size = 32;
 type Rgb = [number, number, number];
@@ -18,6 +22,28 @@ function image(colorAt: (x: number, y: number) => Rgb) {
 
 const alpha = (pixels: Uint8ClampedArray, x: number, y: number) =>
     pixels[(y * size + x) * 4 + 3];
+
+test('cuts out the selected object while preserving its existing transparency', () => {
+    const pixels = new Uint8ClampedArray([
+        45, 70, 90, 255, 45, 70, 90, 128, 80, 70, 55, 255, 10, 20, 30, 255,
+    ]);
+    const mask = new Float32Array([1, 1, 0, 0.5]);
+
+    expect(applyForegroundMask(pixels, mask)).toBe(true);
+    expect([...pixels]).toEqual([
+        45, 70, 90, 255, 45, 70, 90, 128, 80, 70, 55, 0, 10, 20, 30, 128,
+    ]);
+});
+
+test('leaves the original pixels alone when no object is selected', () => {
+    const pixels = image(() => product);
+    const original = pixels.slice();
+
+    expect(applyForegroundMask(pixels, new Float32Array(size ** 2))).toBe(
+        false,
+    );
+    expect(pixels).toEqual(original);
+});
 
 test('clears a plain backdrop while preserving a matching label inside the product', () => {
     const pixels = image((x, y) => {
