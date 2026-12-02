@@ -360,3 +360,20 @@ test('user can browse product catalog', function () {
     $response = $this->get(route('practice.catalog.index'));
     $response->assertOk();
 });
+
+test('catalog and brochure restore the chosen active products in selection order', function () {
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $pickedFirst = Product::factory()->for($workspace, 'workspace')->create(['name' => 'Zebra']);
+    $pickedSecond = Product::factory()->for($workspace, 'workspace')->create(['name' => 'Atlas']);
+    $archived = Product::factory()->for($workspace, 'workspace')->archived()->create();
+    $outside = Product::factory()->create();
+    $parameters = ['products' => [$pickedFirst->id, $outside->id, $pickedSecond->id, $pickedFirst->id, $archived->id]];
+
+    $this->actingAs($user);
+    $brochure = $this->get(route('practice.catalog.brochure', $parameters))->assertOk()->inertiaProps('products');
+    $selection = $this->get(route('practice.catalog.index', $parameters))->assertOk()->inertiaProps('selectedProducts');
+
+    expect(array_column($brochure, 'id'))->toBe([$pickedFirst->id, $pickedSecond->id]);
+    expect(array_column($selection, 'id'))->toBe([$pickedFirst->id, $pickedSecond->id]);
+});

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Practice;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -11,6 +12,8 @@ use Inertia\Response;
 class CatalogController extends Controller
 {
     use ResolvesWorkspace;
+
+    private const int MAX_BROCHURE_PRODUCTS = 60;
 
     /**
      * Display the product catalog for the practice workspace (FR-08).
@@ -36,7 +39,8 @@ class CatalogController extends Controller
                 $query->where('category', $category);
             })
             ->orderBy('name', 'asc')
-            ->paginate($perPage, ['*'], 'page', $request->input('page'));
+            ->paginate($perPage)
+            ->appends($request->only(['search', 'category', 'per_page']));
 
         $categories = Product::where('workspace_id', $workspace->id)
             ->whereNull('archived_at')
@@ -48,6 +52,8 @@ class CatalogController extends Controller
             'products' => $products,
             'categories' => $categories,
             'filters' => $request->only(['search', 'category', 'per_page']),
+            'selectedProducts' => $this->selectedProducts($request, $workspace->id),
+            'selectionLimit' => self::MAX_BROCHURE_PRODUCTS,
         ]);
     }
 
@@ -57,23 +63,32 @@ class CatalogController extends Controller
     public function brochure(Request $request): Response
     {
         $workspace = $this->workspace($request);
-        $productIds = collect($request->input('products', []))
-            ->map(fn ($id) => (int) $id)
-            ->filter()
-            ->unique()
-            ->values();
 
-        $products = Product::where('workspace_id', $workspace->id)
+        return Inertia::render('practice/catalog/brochure', [
+            'products' => $this->selectedProducts($request, $workspace->id),
+            'filters' => $request->only(['search', 'category', 'per_page', 'page']),
+        ]);
+    }
+
+    /** @return Collection<int, Product> */
+    private function selectedProducts(Request $request, int $workspaceId): Collection
+    {
+        $productIds = collect((array) $request->query('products', []))
+            ->map(fn (mixed $id): int|false => filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]))
+            ->filter(fn (int|false $id): bool => $id !== false)
+            ->unique()
+            ->take(self::MAX_BROCHURE_PRODUCTS)
+            ->values();
+        $positions = array_flip($productIds->all());
+
+        return Product::where('workspace_id', $workspaceId)
             ->whereNull('archived_at')
             ->whereIn('id', $productIds)
-            ->orderBy('name')
             ->get([
                 'id', 'code', 'name', 'category', 'specification', 'base_unit',
                 'selling_price', 'photo_path', 'stock_good',
-            ]);
-
-        return Inertia::render('practice/catalog/brochure', [
-            'products' => $products,
-        ]);
+            ])
+            ->sortBy(fn (Product $product): int => $positions[$product->id])
+            ->values();
     }
 }
