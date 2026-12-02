@@ -82,7 +82,10 @@ class Product extends Model
     {
         return $this->photo_path === null
             ? null
-            : route('practice.products.photo', $this);
+            : route('practice.products.photo', [
+                'product' => $this,
+                'v' => hash('sha256', $this->photo_path),
+            ]);
     }
 
     public function stockForCondition(StockCondition $condition): int

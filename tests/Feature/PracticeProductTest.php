@@ -101,6 +101,35 @@ test('user can create a product with a photo', function () {
     Storage::disk('private')->assertExists($product->photo_path);
 });
 
+test('replacing a product photo gives the browser a new URL for the new file', function () {
+    $disk = Storage::fake('private');
+    $user = User::factory()->create();
+    $workspace = app(WorkspaceService::class)->getOrCreateForUser($user);
+    $oldPhoto = UploadedFile::fake()->image('lama.png', 20, 20);
+    $oldPath = $oldPhoto->store('products', 'private');
+    $product = Product::factory()->for($workspace, 'workspace')->create(['photo_path' => $oldPath]);
+    $detailUrl = route('practice.products.show', $product);
+    $oldPhotoUrl = $this->actingAs($user)->get($detailUrl)->assertOk()->inertiaProps('product.photo_url');
+    $this->get($oldPhotoUrl)->assertOk();
+
+    $replacement = UploadedFile::fake()->image('baru.png', 40, 40);
+    $this->post(route('practice.products.update', $product), [
+        ...$product->only(['name', 'category', 'base_unit', 'cost_price', 'selling_price', 'stock_good', 'stock_damaged']),
+        '_method' => 'PUT',
+        'photo' => $replacement,
+    ])->assertSessionHasNoErrors()->assertRedirect($detailUrl);
+
+    $disk->assertMissing($oldPath);
+    $newPhotoUrl = $this->get($detailUrl)->assertOk()->inertiaProps('product.photo_url');
+    $newPhoto = $this->get($newPhotoUrl)->assertOk();
+    expect($newPhoto->baseResponse->getFile()->getContent())->toBe($replacement->getContent());
+    expect($newPhotoUrl)->not->toBe($oldPhotoUrl);
+    $newPhoto->assertHeaderContains('Cache-Control', 'private')
+        ->assertHeaderContains('Cache-Control', 'no-store');
+    expect($this->get(route('practice.products.edit', $product))->inertiaProps('product.photo_url'))->toBe($newPhotoUrl);
+    expect($this->get(route('practice.products.index'))->inertiaProps('products.data.0.photo_url'))->toBe($newPhotoUrl);
+});
+
 test('user can archive and reactivate a product', function () {
     $user = User::factory()->create();
     $this->actingAs($user);

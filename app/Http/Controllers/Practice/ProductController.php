@@ -168,7 +168,8 @@ class ProductController extends Controller
             abort(404);
         }
 
-        return response()->file($disk->path($product->photo_path));
+        return response()->file($disk->path($product->photo_path), ['Cache-Control' => 'no-store'])
+            ->setPrivate();
     }
 
     /**
