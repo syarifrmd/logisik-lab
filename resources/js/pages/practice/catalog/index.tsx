@@ -19,6 +19,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import PracticeLayout from '@/layouts/practice/practice-layout';
+import type { BrochureProduct } from '@/lib/catalog-brochure';
 import { formatRp } from '@/lib/format';
 import { index as barcodeIndex } from '@/routes/practice/barcode';
 import { brochure, index } from '@/routes/practice/catalog';
@@ -29,7 +30,7 @@ type Props = {
     products: Paginated<Product>;
     categories: string[];
     filters: { search?: string; category?: string; per_page?: number };
-    selectedProducts: Product[];
+    selectedProducts: BrochureProduct[];
     selectionLimit: number;
 };
 
@@ -53,13 +54,17 @@ export default function CatalogIndex({
         products.data.length > 0 &&
         products.data.every(({ id }) => selectedIds.includes(id));
     const atLimit = selected.length >= selectionLimit;
+    const remaining = Math.max(0, selectionLimit - selected.length);
+    const unselectedOnPage = products.data.filter(
+        ({ id }) => !selectedIds.includes(id),
+    ).length;
     const query = {
         ...filters,
         page: products.current_page > 1 ? products.current_page : undefined,
         products: selectedIds,
     };
 
-    function toggleProduct(product: Product) {
+    function toggleProduct(product: BrochureProduct) {
         setSelected((current) =>
             current.some(({ id }) => id === product.id)
                 ? current.filter(({ id }) => id !== product.id)
@@ -69,16 +74,16 @@ export default function CatalogIndex({
 
     function togglePage() {
         const visibleIds = products.data.map(({ id }) => id);
-        setSelected((current) =>
-            allVisibleSelected
-                ? current.filter(({ id }) => !visibleIds.includes(id))
-                : [
-                      ...current,
-                      ...products.data.filter(
-                          ({ id }) => !selectedIds.includes(id),
-                      ),
-                  ].slice(0, selectionLimit),
-        );
+        setSelected((current) => {
+            const currentIds = new Set(current.map(({ id }) => id));
+            if (visibleIds.every((id) => currentIds.has(id))) {
+                return current.filter(({ id }) => !visibleIds.includes(id));
+            }
+            return [
+                ...current,
+                ...products.data.filter(({ id }) => !currentIds.has(id)),
+            ].slice(0, selectionLimit);
+        });
     }
 
     function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -182,7 +187,11 @@ export default function CatalogIndex({
                         >
                             {allVisibleSelected
                                 ? 'Lepas pilihan halaman ini'
-                                : 'Pilih halaman ini'}
+                                : atLimit
+                                  ? 'Batas pilihan tercapai'
+                                  : unselectedOnPage > remaining
+                                    ? `Pilih ${remaining} barang lagi`
+                                    : 'Pilih halaman ini'}
                         </Button>
                     </div>
 

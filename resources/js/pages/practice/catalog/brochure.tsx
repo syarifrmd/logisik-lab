@@ -17,18 +17,18 @@ import {
     brochureColors,
     brochureFormats,
     brochurePng,
+    brochureProductDetails,
     defaultBrochureSettings,
     drawBrochure,
     loadBrochureImage,
     paginateBrochure,
 } from '@/lib/catalog-brochure';
-import type { BrochureSettings } from '@/lib/catalog-brochure';
+import type { BrochureProduct, BrochureSettings } from '@/lib/catalog-brochure';
 import { formatRp } from '@/lib/format';
 import { index } from '@/routes/practice/catalog';
-import type { Product } from '@/types';
 
 type Props = {
-    products: Product[];
+    products: BrochureProduct[];
     filters: {
         search?: string;
         category?: string;
@@ -310,15 +310,19 @@ export default function Brochure({ products, filters }: Props) {
                                 style={{ maxHeight: '70vh' }}
                             />
                             <figcaption className="sr-only">
-                                {settings.title ||
-                                    defaultBrochureSettings.title}
-                                .{' '}
-                                {currentPage
-                                    .map(
-                                        (product) =>
-                                            `${product.name}, ${formatRp(product.selling_price)}`,
-                                    )
-                                    .join('. ')}
+                                <p>{settings.title.trim() || defaultBrochureSettings.title}</p>
+                                {settings.subtitle && <p>{settings.subtitle}</p>}
+                                <ul>
+                                    {currentPage.map((product) => (
+                                        <li key={product.id}>
+                                            {product.name}. {formatRp(product.selling_price)}
+                                            {settings.unit && ` per ${product.base_unit}`}.
+                                            {' '}{brochureProductDetails(product, settings)}
+                                            {settings.description && product.specification && <>. {product.specification}</>}
+                                        </li>
+                                    ))}
+                                </ul>
+                                {settings.footer && <p>{settings.footer}</p>}
                             </figcaption>
                         </figure>
                         <p

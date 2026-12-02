@@ -1,6 +1,8 @@
 import { formatRp } from '@/lib/format';
 import type { Product } from '@/types';
 
+export type BrochureProduct = Pick<Product, 'id' | 'code' | 'name' | 'category' | 'specification' | 'base_unit' | 'selling_price' | 'photo_url' | 'stock_good'>;
+
 export const brochureFormats = {
     portrait: {
         label: 'Poster · 4:5',
@@ -169,10 +171,23 @@ function lines(
 }
 
 type BrochurePage = {
-    products: Product[];
+    products: BrochureProduct[];
     number: number;
     count: number;
 };
+
+export function brochureProductDetails(product: BrochureProduct, settings: BrochureSettings): string {
+    return [
+        settings.category && product.category,
+        settings.code && product.code,
+        settings.stock &&
+            (product.stock_good > 0
+                ? `Stok ${product.stock_good}`
+                : 'Stok habis'),
+    ]
+        .filter(Boolean)
+        .join(' · ');
+}
 
 export function drawBrochure(
     canvas: HTMLCanvasElement,
@@ -257,7 +272,8 @@ export function drawBrochure(
     const bodyTop = header + margin;
     const bodyHeight = height - bodyTop - footer - 10;
     const cellWidth = (width - 2 * margin - (cols - 1) * gap) / cols;
-    const rowLimit = grid ? 338 : 135;
+    const featured = grid && page.products.length === 1;
+    const rowLimit = featured ? 520 : grid ? 338 : 135;
     const cellHeight = Math.min(
         rowLimit,
         (bodyHeight - (rows - 1) * gap) / rows,
@@ -274,21 +290,12 @@ export function drawBrochure(
             bodyOffset +
             Math.floor(index / cols) * (cellHeight + gap);
         const padding = 13;
-        const detail = [
-            settings.category && product.category,
-            settings.code && product.code,
-            settings.stock &&
-                (product.stock_good > 0
-                    ? `Stok ${product.stock_good}`
-                    : 'Stok habis'),
-        ]
-            .filter(Boolean)
-            .join(' · ');
+        const detail = brochureProductDetails(product, settings);
         fill('#FFFFFF', x, y, cellWidth, cellHeight);
         ctx.strokeStyle = '#D8DED3';
         ctx.strokeRect(x + 0.5, y + 0.5, cellWidth - 1, cellHeight - 1);
         const photoHeight = grid
-            ? Math.max(0, cellHeight - (settings.description ? 144 : 111))
+            ? Math.max(0, cellHeight - 105 - (settings.unit ? 24 : 0) - (featured ? 12 : 0) - (settings.description ? 32 : 0))
             : cellHeight - 2 * padding;
         const photoWidth = grid ? cellWidth - 2 * padding : 104;
         const showPhoto = settings.photos && photoHeight >= 20;
@@ -322,29 +329,30 @@ export function drawBrochure(
 
         const textX =
             x + padding + (!grid && showPhoto ? photoWidth + padding : 0);
-        const priceWidth = grid ? 0 : 153;
+        const priceWidth = grid ? 0 : 186;
         const textWidth = x + cellWidth - padding - textX - priceWidth;
         let textY = y + padding + (grid && showPhoto ? photoHeight + 9 : 0);
-        const textEnd = grid ? y + cellHeight - 32 : y + cellHeight - 7;
+        const priceHeight = (featured ? 29 : 22) + (settings.unit ? 23 : 0);
+        const priceY = grid ? y + cellHeight - padding - priceHeight : y + (cellHeight - priceHeight) / 2;
+        const textEnd = grid ? priceY - 3 : y + cellHeight - 7;
         if (detail && textY + 34 < textEnd) {
             font(11, 650);
             ctx.fillStyle = muted;
             textY += lines(ctx, detail, textX, textY, textWidth, 1, 15);
         }
-        font(grid ? 18 : 19, 720);
+        const nameHeight = featured ? 27 : 20;
+        font(featured ? 25 : grid ? 18 : 19, 720);
         ctx.fillStyle = ink;
-        const nameLines =
-            settings.description && product.specification
-                ? textY + 53 < textEnd
-                : textY + 39 < textEnd;
+        const descriptionSpace = settings.description && product.specification ? 15 : 0;
+        const nameLines = textY + 2 * nameHeight + descriptionSpace <= textEnd ? 2 : 1;
         textY += lines(
             ctx,
             product.name,
             textX,
             textY,
             textWidth,
-            nameLines ? 2 : 1,
-            20,
+            nameLines,
+            nameHeight,
         );
         if (
             settings.description &&
@@ -364,19 +372,21 @@ export function drawBrochure(
             );
         }
         const priceX = grid ? textX : x + cellWidth - padding - priceWidth + 12;
-        const priceY = grid ? textEnd : y + cellHeight / 2 - 8;
-        fill(settings.color, priceX, priceY - 3, 3, 21);
-        font(18, 750);
+        const maxPriceWidth = x + cellWidth - padding - priceX - 9;
+        fill(settings.color, priceX, priceY - 1, 3, featured ? 25 : 19);
+        font(featured ? 24 : 18, 750);
         ctx.fillStyle = ink;
-        const price =
-            formatRp(product.selling_price) +
-            (settings.unit ? ` / ${product.base_unit}` : '');
         ctx.fillText(
-            price,
+            formatRp(product.selling_price),
             priceX + 9,
-            priceY - 2,
-            x + cellWidth - padding - priceX - 9,
+            priceY,
+            maxPriceWidth,
         );
+        if (settings.unit) {
+            font(11, 500);
+            ctx.fillStyle = muted;
+            lines(ctx, `per ${product.base_unit}`, priceX + 9, priceY + (featured ? 28 : 21), maxPriceWidth, 2, 12);
+        }
     });
 
     fill('#C9D2C6', margin, height - footer, width - 2 * margin, 1);
