@@ -240,14 +240,49 @@ export async function prepareProductPhoto(
     }
 }
 
+export function startProductPhotoSegmenter(): Worker {
+    return new Worker(
+        new URL('./product-photo-segmenter.ts', import.meta.url),
+        {
+            type: 'module',
+        },
+    );
+}
+
 export async function cutOutProductPhoto(
     original: File,
     point: { x: number; y: number },
+    worker: Worker,
     signal: AbortSignal,
 ): Promise<File> {
     const { canvas, context } = await drawPhoto(original, signal);
-    const { segmentProductPhoto } = await import('./product-photo-segmenter');
-    const mask = await segmentProductPhoto(canvas, point, signal);
+    const image = await createImageBitmap(canvas);
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(95_000)]);
+    let removeAbortListener: (() => void) | undefined;
+    let mask: Float32Array;
+    try {
+        deadline.throwIfAborted();
+        mask = await new Promise<Float32Array>((resolve, reject) => {
+            const abort = () => reject(deadline.reason);
+            deadline.addEventListener('abort', abort, { once: true });
+            removeAbortListener = () =>
+                deadline.removeEventListener('abort', abort);
+            const failed = () =>
+                reject(new Error('Could not segment product photo.'));
+            worker.onerror = failed;
+            worker.onmessage = ({ data }: MessageEvent<unknown>) => {
+                if (data instanceof Float32Array) resolve(data);
+                else failed();
+            };
+            worker.postMessage({ image, point }, [image]);
+        });
+    } finally {
+        removeAbortListener?.();
+        worker.onerror = null;
+        worker.onmessage = null;
+        image.close();
+    }
+    signal.throwIfAborted();
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
 
     if (!applyForegroundMask(pixels.data, mask)) {

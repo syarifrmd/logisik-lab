@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import {
     applyForegroundMask,
+    cutOutProductPhoto,
     prepareProductPhoto,
     removeUniformBackground,
 } from './product-photo';
@@ -109,6 +110,55 @@ const png = (bytes: number) =>
     new Blob([new Uint8Array(bytes)], { type: 'image/png' });
 const sourceFile = () =>
     new File(['fixture'], 'barang.png', { type: 'image/png' });
+
+test('encodes a selected item for upload with a transparent background', async () => {
+    const pixels = image(() => product);
+    const { putImageData, toBlob } = mockCanvas(pixels, [
+        new Blob([new Uint8Array(15000)], { type: 'image/webp' }),
+    ]);
+    vi.stubGlobal('createImageBitmap', async () => ({ close: vi.fn() }));
+    const mask = new Float32Array(size ** 2).fill(1);
+    mask[0] = 0;
+    const worker = {
+        onmessage: null as ((event: { data: Float32Array }) => void) | null,
+        postMessage() {
+            this.onmessage?.({ data: mask });
+        },
+    };
+
+    const result = await cutOutProductPhoto(
+        sourceFile(),
+        { x: 0.5, y: 0.5 },
+        worker as unknown as Worker,
+        new AbortController().signal,
+    );
+
+    expect(result.name).toBe('barang-tanpa-latar.webp');
+    expect(result.size).toBe(15000);
+    expect(putImageData).toHaveBeenCalledOnce();
+    expect(toBlob).toHaveBeenCalledOnce();
+    expect(alpha(pixels, 0, 0)).toBe(0);
+});
+
+test('does not encode a cutout when the user cancels during segmentation', async () => {
+    const pixels = image(() => product);
+    const { putImageData, toBlob } = mockCanvas(pixels, []);
+    vi.stubGlobal('createImageBitmap', async () => ({ close: vi.fn() }));
+    const operation = new AbortController();
+    const worker = { postMessage: () => operation.abort() };
+
+    await expect(
+        cutOutProductPhoto(
+            sourceFile(),
+            { x: 0.5, y: 0.5 },
+            worker as unknown as Worker,
+            operation.signal,
+        ),
+    ).rejects.toHaveProperty('name', 'AbortError');
+
+    expect(putImageData).not.toHaveBeenCalled();
+    expect(toBlob).not.toHaveBeenCalled();
+});
 
 test('uses the actual PNG type and shrinks the image when a WebP encoder falls back to oversized PNG', async () => {
     const pixels = image(() => product);

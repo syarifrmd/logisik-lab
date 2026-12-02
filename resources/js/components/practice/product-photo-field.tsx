@@ -3,7 +3,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { cutOutProductPhoto, prepareProductPhoto } from '@/lib/product-photo';
+import {
+    cutOutProductPhoto,
+    prepareProductPhoto,
+    startProductPhotoSegmenter,
+} from '@/lib/product-photo';
 import type { PreparedProductPhoto } from '@/lib/product-photo';
 
 type Props = {
@@ -17,6 +21,8 @@ type Props = {
 };
 
 const center = { x: 0.5, y: 0.5 };
+const selectionError =
+    'Latar belum bisa dihapus. Coba pilih barang lagi atau pakai latar asli.';
 const pointSteps: Record<string, [number, number]> = {
     ArrowLeft: [-0.05, 0],
     ArrowRight: [0.05, 0],
@@ -36,8 +42,11 @@ export default function ProductPhotoField({
     const camera = useRef<HTMLInputElement>(null);
     const gallery = useRef<HTMLInputElement>(null);
     const selectionTarget = useRef<HTMLButtonElement>(null);
+    const selectionTrigger = useRef<HTMLButtonElement>(null);
+    const restoreSelectionFocus = useRef(false);
     const selectionHint = useId();
     const operation = useRef<AbortController | null>(null);
+    const segmenter = useRef<Worker | null>(null);
     const [prepared, setPrepared] = useState<PreparedProductPhoto>();
     const [preview, setPreview] = useState<{ file: File; url: string }>();
     const [error, setError] = useState<string>();
@@ -55,6 +64,7 @@ export default function ProductPhotoField({
     useEffect(
         () => () => {
             operation.current?.abort();
+            segmenter.current?.terminate();
         },
         [],
     );
@@ -66,19 +76,37 @@ export default function ProductPhotoField({
     }, [previewFile]);
     useEffect(() => {
         if (selecting && previewUrl) selectionTarget.current?.focus();
+        if (!selecting && restoreSelectionFocus.current) {
+            restoreSelectionFocus.current = false;
+            selectionTrigger.current?.focus();
+        }
     }, [selecting, previewUrl]);
+
+    function beginPreparation() {
+        operation.current?.abort();
+        const current = new AbortController();
+        operation.current = current;
+        setError(undefined);
+        onProcessingChange(true);
+        return current;
+    }
+
+    function finishPreparation() {
+        operation.current = null;
+        segmenter.current?.terminate();
+        segmenter.current = null;
+        onProcessingChange(false);
+    }
 
     async function selectPhoto(event: ChangeEvent<HTMLInputElement>) {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = '';
         if (!file) return;
 
-        operation.current?.abort();
-        const current = new AbortController();
-        operation.current = current;
+        segmenter.current?.terminate();
+        segmenter.current = null;
+        const current = beginPreparation();
         setSelecting(false);
-        setError(undefined);
-        onProcessingChange(true);
         try {
             const result = await prepareProductPhoto(file, current.signal);
             if (current.signal.aborted) return;
@@ -93,26 +121,28 @@ export default function ProductPhotoField({
                 );
             }
         } finally {
-            if (!current.signal.aborted) {
-                operation.current = null;
-                onProcessingChange(false);
-            }
+            if (!current.signal.aborted) finishPreparation();
         }
     }
 
     function cancelPreparation() {
         operation.current?.abort();
-        operation.current = null;
-        onProcessingChange(false);
+        finishPreparation();
     }
 
     function startSelection() {
         setError(undefined);
         setPoint(center);
         setSelecting(true);
+        try {
+            segmenter.current = startProductPhotoSegmenter();
+        } catch {
+            setError(selectionError);
+        }
     }
 
     function moveSelection(event: KeyboardEvent<HTMLButtonElement>) {
+        if (locked) return;
         const step = pointSteps[event.key];
         if (!step) return;
         event.preventDefault();
@@ -124,7 +154,9 @@ export default function ProductPhotoField({
 
     async function selectItem(event: MouseEvent<HTMLButtonElement>) {
         if (!prepared || locked || operation.current) return;
-        const bounds = event.currentTarget.getBoundingClientRect();
+        const bounds = event.currentTarget
+            .querySelector('img')!
+            .getBoundingClientRect();
         const selectedPoint = event.detail
             ? {
                   x: Math.max(
@@ -138,39 +170,32 @@ export default function ProductPhotoField({
               }
             : point;
 
-        const current = new AbortController();
-        operation.current = current;
-        setError(undefined);
-        onProcessingChange(true);
+        const current = beginPreparation();
 
         try {
+            segmenter.current ??= startProductPhotoSegmenter();
             const cutout = await cutOutProductPhoto(
                 prepared.original,
                 selectedPoint,
+                segmenter.current,
                 current.signal,
             );
             if (current.signal.aborted) return;
             setPrepared({ ...prepared, cutout });
+            restoreSelectionFocus.current = true;
             setSelecting(false);
             onChange(cutout);
         } catch {
-            if (!current.signal.aborted) {
-                setError(
-                    'Latar belum bisa dihapus. Coba pilih barang lagi atau pakai latar asli.',
-                );
-            }
+            if (!current.signal.aborted) setError(selectionError);
         } finally {
-            if (!current.signal.aborted) {
-                operation.current = null;
-                onProcessingChange(false);
-                selectionTarget.current?.focus();
-            }
+            if (!current.signal.aborted) finishPreparation();
         }
     }
 
     function useOriginal() {
         if (!prepared) return;
-        if (preparing) cancelPreparation();
+        cancelPreparation();
+        restoreSelectionFocus.current = true;
         setSelecting(false);
         setError(undefined);
         onChange(prepared.original);
@@ -333,6 +358,7 @@ export default function ProductPhotoField({
                         <>
                             {!prepared.alreadyTransparent && (
                                 <Button
+                                    ref={selectionTrigger}
                                     type="button"
                                     variant="outline"
                                     className="min-h-11"

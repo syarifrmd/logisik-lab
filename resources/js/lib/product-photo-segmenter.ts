@@ -1,32 +1,35 @@
 import { InteractiveSegmenter } from '@mediapipe/tasks-vision';
-import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
-import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
+import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
+import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
 
-// MagicTouch V2 int8/1. Pin the model revision independently of the SDK.
+// MagicTouch V2 int8/1. Pin the storage generation independently of the SDK.
 const modelUrl =
-    'https://huggingface.co/litert-community/MediaPipe-InteractiveSegmenter-MagicTouch/resolve/61de3ef0dcf18e1ad21636bb206439dff5cf516d/interactive_segmentation.task';
+    'https://storage.googleapis.com/mediapipe-models/interactive_segmenter_v2/magic_touch/int8/1/interactive_segmentation.task?generation=1781216247171888';
 const positiveBrush = 1;
 
-export async function segmentProductPhoto(
-    image: HTMLCanvasElement,
-    point: { x: number; y: number },
-    signal: AbortSignal,
-): Promise<Float32Array> {
-    const downloadSignal = AbortSignal.any([
-        signal,
-        AbortSignal.timeout(90_000),
-    ]);
-    const response = await fetch(modelUrl, { signal: downloadSignal });
+async function openSegmenter(): Promise<InteractiveSegmenter> {
+    const response = await fetch(modelUrl, {
+        signal: AbortSignal.timeout(90_000),
+    });
     if (!response.ok) throw new Error('Could not download MagicTouch.');
-    const buffer = await response.arrayBuffer();
-    signal.throwIfAborted();
-    const segmenter = await InteractiveSegmenter.createFromModelBuffer(
+    return InteractiveSegmenter.createFromOptions(
         { wasmLoaderPath, wasmBinaryPath },
-        new Uint8Array(buffer),
+        {
+            baseOptions: {
+                modelAssetBuffer: new Uint8Array(await response.arrayBuffer()),
+                delegate: 'CPU',
+            },
+        },
     );
+}
 
+const ready = openSegmenter().catch(() => null);
+self.onmessage = async ({
+    data: { image, point },
+}: MessageEvent<{ image: ImageBitmap; point: { x: number; y: number } }>) => {
+    const segmenter = await ready;
     try {
-        signal.throwIfAborted();
+        if (!segmenter) throw new Error('Could not start MagicTouch.');
         segmenter.setImage(image);
         const mask = segmenter.segment([
             {
@@ -39,11 +42,15 @@ export async function segmentProductPhoto(
             if (mask.width !== image.width || mask.height !== image.height) {
                 throw new Error('Unexpected MagicTouch mask dimensions.');
             }
-            return mask.getAsFloat32Array().slice();
+            const values = mask.getAsFloat32Array().slice();
+            self.postMessage(values, { transfer: [values.buffer] });
         } finally {
             mask.close();
         }
+    } catch {
+        self.postMessage(null);
     } finally {
-        segmenter.close();
+        image.close();
+        segmenter?.close();
     }
-}
+};
